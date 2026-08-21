@@ -43,4 +43,4 @@ Unlike text-to-SQL chat boxes where charts vanish up a transient chat stream, Da
 
 ## Status
 
-Phase 1 MVP in progress — see [PROJECT_CONTEXT.md](./PROJECT_CONTEXT.md) for milestones. Agent behavior rules live in [AGENTS.md](./AGENTS.md); LangGraph design in [docs/AGENT_ARCHITECTURE.md](./docs/AGENT_ARCHITECTURE.md).
+Phase 1 MVP in progress — see the [agent architecture spec](./docs/AGENT_ARCHITECTURE.md) for design details.
