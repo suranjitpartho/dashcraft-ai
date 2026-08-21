@@ -3,3 +3,5 @@ uvicorn[standard]==0.52.4
 sqlmodel==0.0.39
 psycopg[binary]==3.3.4
 pydantic-settings==2.15.0
+cryptography==50.0.0
+aiomysql==0.3.2
