@@ -15,6 +15,7 @@ class Settings(BaseSettings):
         "postgresql+psycopg://postgres:postgres@localhost:5432/dashcraft"
     )
     CORS_ORIGINS: str = "http://localhost:5173"
+    ENCRYPTION_KEY: str = ""
 
     @property
     def cors_origins(self) -> list[str]:
