@@ -1,23 +1,15 @@
 import { useEffect, useState } from "react";
+import { AppStateProvider, useAppState } from "./context/AppState";
+import { ChatSidebar } from "./components/ChatSidebar";
+import { DashboardCanvas } from "./components/DashboardCanvas";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 
-type ApiStatus = "checking" | "online" | "offline";
-
-const STATUS_STYLES: Record<ApiStatus, string> = {
-  checking: "bg-slate-100 text-slate-500",
-  online: "bg-emerald-100 text-emerald-700",
-  offline: "bg-red-100 text-red-700",
-};
-
-const STATUS_LABELS: Record<ApiStatus, string> = {
-  checking: "Connecting to API…",
-  online: "API connected",
-  offline: "API unreachable",
-};
-
-function App() {
-  const [apiStatus, setApiStatus] = useState<ApiStatus>("checking");
+function Workspace() {
+  const { widgets, onLayoutChange, connections } = useAppState();
+  const [apiStatus, setApiStatus] = useState<"checking" | "online" | "offline">(
+    "checking",
+  );
 
   useEffect(() => {
     fetch(`${API_BASE_URL}/health`)
@@ -29,19 +21,50 @@ function App() {
   }, []);
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-6 bg-slate-950 text-slate-50">
-      <h1 className="text-4xl font-bold tracking-tight">
-        DashCraft <span className="text-indigo-400">AI</span>
-      </h1>
-      <p className="max-w-md text-center text-slate-400">
-        Describe your dashboard. Watch it build itself.
-      </p>
-      <span
-        className={`rounded-full px-4 py-1.5 text-sm font-medium ${STATUS_STYLES[apiStatus]}`}
-      >
-        {STATUS_LABELS[apiStatus]}
-      </span>
-    </main>
+    <div className="flex h-screen bg-slate-950 text-slate-50">
+      <ChatSidebar />
+      <main className="flex-1 overflow-auto">
+        <header className="flex items-center justify-between border-b border-slate-800 px-6 py-4">
+          <h1 className="text-xl font-bold tracking-tight">
+            DashCraft{" "}
+            <span className="text-indigo-400">AI</span>
+          </h1>
+          <div className="flex items-center gap-3 text-xs text-slate-400">
+            <span>
+              {connections.length
+                ? `${connections.length} connection${connections.length === 1 ? "" : "s"}`
+                : "No connections"}
+            </span>
+            <span
+              className={`h-2 w-2 rounded-full ${
+                apiStatus === "online"
+                  ? "bg-emerald-500"
+                  : apiStatus === "offline"
+                    ? "bg-red-500"
+                    : "bg-amber-500"
+              }`}
+            />
+          </div>
+        </header>
+        <section className="p-6">
+          {widgets.length === 0 ? (
+            <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-slate-800 text-slate-500">
+              Ask the sidebar to add your first chart.
+            </div>
+          ) : (
+            <DashboardCanvas widgets={widgets} onLayoutChange={onLayoutChange} />
+          )}
+        </section>
+      </main>
+    </div>
+  );
+}
+
+function App() {
+  return (
+    <AppStateProvider>
+      <Workspace />
+    </AppStateProvider>
   );
 }
 
