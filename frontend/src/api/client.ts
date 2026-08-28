@@ -41,6 +41,20 @@ export function testConnection(id: number): Promise<{ status: string }> {
   });
 }
 
+export function runQuery(
+  id: number,
+  query: string,
+  limit: number = 100,
+): Promise<{ rows: Record<string, unknown>[] }> {
+  return request<{ rows: Record<string, unknown>[] }>(
+    `/connections/${id}/query`,
+    {
+      method: "POST",
+      body: JSON.stringify({ query, limit }),
+    },
+  );
+}
+
 export function runAgentChat(payload: AgentTurnPayload): Promise<AgentReply> {
   return request<AgentReply>("/agent/chat", {
     method: "POST",

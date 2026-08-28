@@ -1,41 +1,52 @@
 import { useState, type FormEvent, type KeyboardEvent, useRef, useEffect } from "react";
 import { useAppState } from "../context/AppState";
 import { ConnectionPicker } from "./ConnectionPicker";
+import { SlashCommandMenu, type SlashMenuHandle } from "./SlashCommandMenu";
 
 export function ChatSidebar() {
-  const { messages, busy, error, sendMessage, activeConnectionId } =
+  const { messages, busy, error, sendMessage, activeConnectionId, pushAssistant } =
     useAppState();
   const [draft, setDraft] = useState("");
   const bottomRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<SlashMenuHandle>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, busy]);
 
+  const slashOpen = draft.startsWith("/");
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    if (busy || !draft.trim()) return;
+    if (slashOpen || busy || !draft.trim()) return;
     sendMessage(draft);
     setDraft("");
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (slashOpen) {
+      menuRef.current?.onKeyDown(e);
+      return;
+    }
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       (e.target as HTMLTextAreaElement).form?.requestSubmit();
     }
   };
 
+  const feedback = (text: string) => pushAssistant(text);
+
   return (
-    <aside className="flex h-full w-80 flex-col border-r border-slate-800 bg-slate-950">
-      <div className="border-b border-slate-800 p-4">
+    <aside className="flex h-full w-80 flex-col border-r border-border bg-surface">
+      <div className="border-b border-border p-4">
         <ConnectionPicker />
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto p-4">
         {messages.length === 0 && (
-          <p className="text-sm text-slate-500">
-            Ask for a chart, e.g. “Show total revenue per month.”
+          <p className="text-sm text-text-muted">
+            Ask for a chart, e.g. “Show total revenue per month.” Type{" "}
+            <span className="font-semibold text-accent">/</span> for commands.
           </p>
         )}
         {messages.map((m, i) => (
@@ -43,27 +54,36 @@ export function ChatSidebar() {
             key={i}
             className={`max-w-full rounded-lg px-3 py-2 text-sm ${
               m.role === "user"
-                ? "ml-6 bg-indigo-600 text-white"
-                : "mr-6 bg-slate-800 text-slate-200"
+                ? "ml-6 bg-accent text-accent-contrast"
+                : "mr-6 bg-surface-nested text-text-primary"
             }`}
           >
             {m.content}
           </div>
         ))}
         {busy && (
-          <div className="mr-6 max-w-full rounded-lg bg-slate-800 px-3 py-2 text-sm text-slate-400">
+          <div className="mr-6 max-w-full rounded-lg bg-surface-nested px-3 py-2 text-sm text-text-muted">
             Thinking…
           </div>
         )}
         {error && !busy && (
-          <div className="mr-6 max-w-full rounded-lg bg-red-900/40 px-3 py-2 text-sm text-red-200">
+          <div className="mr-6 max-w-full rounded-lg bg-danger-bg px-3 py-2 text-sm text-danger">
             {error}
           </div>
         )}
         <div ref={bottomRef} />
       </div>
 
-      <form onSubmit={submit} className="border-t border-slate-800 p-4">
+      <form onSubmit={submit} className="relative border-t border-border p-4">
+        {slashOpen && (
+          <SlashCommandMenu
+            key={draft}
+            ref={menuRef}
+            input={draft}
+            setInput={setDraft}
+            onFeedback={feedback}
+          />
+        )}
         <textarea
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -75,12 +95,12 @@ export function ChatSidebar() {
               ? "Connect a database first…"
               : "Describe your chart…"
           }
-          className="w-full resize-none rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-indigo-500"
+          className="w-full resize-none rounded-lg border border-border bg-surface-nested px-3 py-2 text-sm text-text-primary outline-none placeholder:text-text-faint focus:border-accent"
         />
         <button
           type="submit"
           disabled={busy || !draft.trim() || activeConnectionId === null}
-          className="mt-2 w-full rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+          className="mt-2 w-full rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-contrast transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
         >
           Send
         </button>

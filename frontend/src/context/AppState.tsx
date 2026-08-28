@@ -22,6 +22,10 @@ interface AppStateValue {
   addConnection: (input: NewConnectionInput) => Promise<Connection>;
   testConnection: (id: number) => Promise<boolean>;
   onLayoutChange: (widgets: WidgetSpec[]) => void;
+  removeWidget: (id: string) => void;
+  renameWidget: (id: string, title: string) => void;
+  refreshDashboard: () => Promise<string>;
+  pushAssistant: (text: string) => void;
 }
 
 const AppStateContext = createContext<AppStateValue | null>(null);
@@ -145,6 +149,56 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const removeWidget = useCallback(
+    (id: string) => {
+      persistWidgets(widgets.filter((w) => w.id !== id));
+    },
+    [persistWidgets, widgets],
+  );
+
+  const renameWidget = useCallback(
+    (id: string, title: string) => {
+      const clean = title.trim();
+      if (!clean) return;
+      persistWidgets(
+        widgets.map((w) => (w.id === id ? { ...w, title: clean } : w)),
+      );
+    },
+    [persistWidgets, widgets],
+  );
+
+  const refreshDashboard = useCallback(async (): Promise<string> => {
+    if (activeConnectionId === null) return "No database selected to refresh.";
+    setBusy(true);
+    setError(null);
+    const updated: WidgetSpec[] = [];
+    const failures: string[] = [];
+    for (const w of widgets) {
+      if (!w.sql) {
+        updated.push(w);
+        continue;
+      }
+      try {
+        const res = await api.runQuery(activeConnectionId, w.sql);
+        updated.push({ ...w, data: res.rows });
+      } catch (err) {
+        failures.push(`${w.title} (${String(err)})`);
+        updated.push(w);
+      }
+    }
+    persistWidgets(updated);
+    setBusy(false);
+    const okCount = updated.length - failures.length;
+    const base = `Refreshed ${okCount} widget${okCount === 1 ? "" : "s"}.`;
+    return failures.length
+      ? `${base} ${failures.length} failed: ${failures.join("; ")}.`
+      : base;
+  }, [activeConnectionId, persistWidgets, widgets]);
+
+  const pushAssistant = useCallback((text: string) => {
+    setMessages((prev) => [...prev, { role: "assistant", content: text }]);
+  }, []);
+
   const value = useMemo<AppStateValue>(
     () => ({
       connections,
@@ -159,8 +213,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       addConnection,
       testConnection,
       onLayoutChange,
+      removeWidget,
+      renameWidget,
+      refreshDashboard,
+      pushAssistant,
     }),
-    [connections, activeConnectionId, widgets, messages, busy, connBusy, error, sendMessage, addConnection, testConnection, onLayoutChange],
+    [connections, activeConnectionId, widgets, messages, busy, connBusy, error, sendMessage, addConnection, testConnection, onLayoutChange, removeWidget, renameWidget, refreshDashboard, pushAssistant],
   );
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
