@@ -13,7 +13,9 @@ const EMPTY: NewConnectionInput = {
 };
 
 const inputClass =
-  "w-full rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-sm text-slate-100 outline-none placeholder:text-slate-500 focus:border-indigo-500";
+  "w-full rounded-lg border border-border bg-surface-nested px-2.5 py-1.5 text-sm text-text-primary outline-none placeholder:text-text-faint focus:border-accent";
+
+const labelClass = "mb-1 block text-xs text-text-muted";
 
 export function ConnectionPicker() {
   const { connections, activeConnectionId, setActiveConnectionId, addConnection, testConnection, connBusy } =
@@ -54,7 +56,7 @@ export function ConnectionPicker() {
     <div className="space-y-3">
       <div className="flex items-start gap-2">
         <label className="block flex-1">
-          <span className="mb-1 block text-xs font-medium uppercase tracking-wide text-slate-400">
+          <span className={`block ${labelClass} uppercase tracking-wide`}>
             Database
           </span>
           <select
@@ -64,7 +66,7 @@ export function ConnectionPicker() {
               setTested("idle");
             }}
             disabled={!connections.length}
-            className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-100 outline-none focus:border-indigo-500 disabled:opacity-50"
+            className="w-full rounded-lg border border-border bg-surface-nested px-3 py-2 text-sm text-text-primary outline-none focus:border-accent disabled:opacity-50"
           >
             {connections.length === 0 && (
               <option value="">No databases yet</option>
@@ -81,7 +83,7 @@ export function ConnectionPicker() {
             type="button"
             onClick={onTest}
             disabled={connBusy}
-            className="mt-6 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-slate-300 transition hover:border-indigo-500 hover:text-indigo-300 disabled:opacity-50"
+            className="mt-6 rounded-lg border border-border bg-surface-nested px-3 py-2 text-sm text-text-muted transition hover:border-accent hover:text-accent disabled:opacity-50"
             title="Test this connection"
           >
             Test
@@ -89,27 +91,28 @@ export function ConnectionPicker() {
         )}
       </div>
 
-      {tested === "ok" && (
-        <p className="text-xs text-emerald-400">Connection OK.</p>
-      )}
+      {tested === "ok" && <p className="text-xs text-success">Connection OK.</p>}
       {tested === "fail" && (
-        <p className="text-xs text-red-400">Connection failed.</p>
+        <p className="text-xs text-danger">Connection failed.</p>
       )}
 
       {!showForm && (
         <button
           type="button"
           onClick={() => setShowForm(true)}
-          className="w-full rounded-lg border border-dashed border-slate-700 px-3 py-2 text-sm text-slate-400 transition hover:border-indigo-500 hover:text-indigo-300"
+          className="w-full rounded-lg border border-dashed border-border px-3 py-2 text-sm text-text-muted transition hover:border-accent hover:text-accent"
         >
           + Add database
         </button>
       )}
 
       {showForm && (
-        <form onSubmit={onSubmit} className="space-y-2 rounded-lg border border-slate-800 bg-slate-900/60 p-3">
+        <form
+          onSubmit={onSubmit}
+          className="space-y-2 rounded-lg border border-border bg-surface-nested p-3"
+        >
           <div>
-            <label className="mb-1 block text-xs text-slate-400">Name</label>
+            <label className={labelClass}>Name</label>
             <input
               value={form.name}
               onChange={(e) => set("name", e.target.value)}
@@ -119,7 +122,7 @@ export function ConnectionPicker() {
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="mb-1 block text-xs text-slate-400">Host</label>
+              <label className={labelClass}>Host</label>
               <input
                 value={form.host}
                 onChange={(e) => set("host", e.target.value)}
@@ -128,7 +131,7 @@ export function ConnectionPicker() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs text-slate-400">Port</label>
+              <label className={labelClass}>Port</label>
               <input
                 type="number"
                 value={form.port}
@@ -138,7 +141,7 @@ export function ConnectionPicker() {
             </div>
           </div>
           <div>
-            <label className="mb-1 block text-xs text-slate-400">Database</label>
+            <label className={labelClass}>Database</label>
             <input
               value={form.database_name}
               onChange={(e) => set("database_name", e.target.value)}
@@ -148,7 +151,7 @@ export function ConnectionPicker() {
           </div>
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="mb-1 block text-xs text-slate-400">Username</label>
+              <label className={labelClass}>Username</label>
               <input
                 value={form.username}
                 onChange={(e) => set("username", e.target.value)}
@@ -157,7 +160,7 @@ export function ConnectionPicker() {
               />
             </div>
             <div>
-              <label className="mb-1 block text-xs text-slate-400">Password</label>
+              <label className={labelClass}>Password</label>
               <input
                 type="password"
                 value={form.password}
@@ -167,13 +170,13 @@ export function ConnectionPicker() {
             </div>
           </div>
 
-          {formError && <p className="text-xs text-red-400">{formError}</p>}
+          {formError && <p className="text-xs text-danger">{formError}</p>}
 
           <div className="flex gap-2 pt-1">
             <button
               type="submit"
               disabled={connBusy}
-              className="flex-1 rounded-lg bg-indigo-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-50"
+              className="flex-1 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-contrast transition hover:bg-accent-hover disabled:opacity-50"
             >
               {connBusy ? "Adding…" : "Add connection"}
             </button>
@@ -184,7 +187,7 @@ export function ConnectionPicker() {
                 setForm(EMPTY);
                 setFormError(null);
               }}
-              className="rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:text-slate-100"
+              className="rounded-lg border border-border px-3 py-2 text-sm text-text-muted hover:text-text-primary"
             >
               Cancel
             </button>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { AppStateProvider, useAppState } from "./context/AppState";
 import { ChatSidebar } from "./components/ChatSidebar";
 import { DashboardCanvas } from "./components/DashboardCanvas";
+import { ThemeToggle } from "./components/ThemeToggle";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 
@@ -21,15 +22,15 @@ function Workspace() {
   }, []);
 
   return (
-    <div className="flex h-screen bg-slate-950 text-slate-50">
+    <div className="flex h-screen bg-surface text-text-primary">
       <ChatSidebar />
       <main className="flex-1 overflow-auto">
-        <header className="flex items-center justify-between border-b border-slate-800 px-6 py-4">
+        <header className="flex items-center justify-between border-b border-border bg-surface px-6 py-4">
           <h1 className="text-xl font-bold tracking-tight">
             DashCraft{" "}
-            <span className="text-indigo-400">AI</span>
+            <span className="text-accent">AI</span>
           </h1>
-          <div className="flex items-center gap-3 text-xs text-slate-400">
+          <div className="flex items-center gap-3 text-xs text-text-muted">
             <span>
               {connections.length
                 ? `${connections.length} connection${connections.length === 1 ? "" : "s"}`
@@ -38,17 +39,18 @@ function Workspace() {
             <span
               className={`h-2 w-2 rounded-full ${
                 apiStatus === "online"
-                  ? "bg-emerald-500"
+                  ? "bg-success"
                   : apiStatus === "offline"
-                    ? "bg-red-500"
-                    : "bg-amber-500"
+                    ? "bg-danger"
+                    : "bg-warning"
               }`}
             />
+            <ThemeToggle />
           </div>
         </header>
         <section className="p-6">
           {widgets.length === 0 ? (
-            <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-slate-800 text-slate-500">
+            <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-border bg-surface-raised text-text-muted">
               Ask the sidebar to add your first chart.
             </div>
           ) : (
