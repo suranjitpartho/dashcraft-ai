@@ -14,9 +14,9 @@ BI is gatekept three ways:
 
 ## How DashCraft AI Solves It
 
-1. Plug in your database URL (read-only credentials).
-2. Upload a business data dictionary for context.
-3. Choose your LLM provider — Ollama for full local privacy, or any standard API.
+1. Plug in your database with read-only credentials.
+2. Provide a business data dictionary for context.
+3. Choose your LLM provider — Groq (default), a standard API, or Ollama for full local privacy.
 4. Describe dashboards in plain language via the sidebar chat.
 
 The agent generates SQL (with a self-healing validation loop), synthesizes charts, and lays them out on a persistent canvas — no pipeline setup, no BI specialist.
@@ -41,6 +41,32 @@ Unlike text-to-SQL chat boxes where charts vanish up a transient chat stream, Da
 | Frontend | React, TypeScript, TailwindCSS, Recharts |
 | Infrastructure | Docker Compose |
 
+## Getting Started
+
+### Full stack (Docker)
+
+```bash
+cp backend/.env.example backend/.env   # fill in real values (no secrets in git)
+docker compose up                      # app DB + backend + frontend
+```
+
+Open `http://localhost` for the app and `http://localhost:8000/docs` for the API.
+
+### Native development
+
+```bash
+# Backend
+cd backend && python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env                   # encrypt key + DB + LLM credentials
+uvicorn app.main:app --reload
+
+# Frontend
+cd frontend && npm install && npm run dev
+```
+
+Configuration lives in environment variables — see [`backend/.env.example`](./backend/.env.example). Target-database passwords are AES-256 encrypted at rest and never stored or returned in plaintext.
+
 ## Status
 
-Phase 1 MVP in progress — see the [agent architecture spec](./docs/AGENT_ARCHITECTURE.md) for design details.
+Phase 1 MVP (MySQL + Dockerized foundation) is complete with the self-healing LangGraph agent and a persistent, draggable Recharts dashboard. See the [agent architecture spec](./docs/AGENT_ARCHITECTURE.md) for design details.
