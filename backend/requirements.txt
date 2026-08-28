@@ -5,3 +5,5 @@ psycopg[binary]==3.3.4
 pydantic-settings==2.15.0
 cryptography==50.0.0
 aiomysql==0.3.2
+langgraph==1.2.11
+litellm==1.98.0
