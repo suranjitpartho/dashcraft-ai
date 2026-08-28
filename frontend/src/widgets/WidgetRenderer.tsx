@@ -1,0 +1,143 @@
+import type { ReactNode } from "react";
+import { Bar, BarChart, CartesianGrid, Cell, Legend, Line, LineChart, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import type { WidgetSpec } from "../types/widget";
+
+export interface WidgetData {
+  widgets: Record<string, unknown>[];
+}
+
+function Card({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex h-full flex-col rounded-xl border border-slate-800 bg-slate-900 p-3">
+      <h3 className="mb-2 text-sm font-semibold text-slate-200">{title}</h3>
+      <div className="min-h-0 flex-1">{children}</div>
+    </div>
+  );
+}
+
+function XAxisKey(widget: WidgetSpec) {
+  return widget.recharts_config.xAxisKey ?? "";
+}
+
+function Series(widget: WidgetSpec) {
+  return widget.recharts_config.series ?? [];
+}
+
+function unit(map: Record<string, unknown>[]): string | number {
+  const keys = Object.keys(map[0] ?? {});
+  const valueKeys = keys.filter((k) => typeof map[0][k] === "number");
+  return valueKeys[0] ?? keys[0] ?? "";
+}
+
+function BarWidget({ widget, data }: { widget: WidgetSpec; data: Record<string, unknown>[] }) {
+  const xKey = XAxisKey(widget);
+  return (
+    <ResponsiveContainer width="100%" height="100%">
+      <BarChart data={data} margin={{ top: 10, right: 20, bottom: 10, left: 0 }}>
+        <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+        <XAxis dataKey={xKey} stroke="#94a3b8" />
+        <YAxis stroke="#94a3b8" />
+        <Tooltip contentStyle={{ background: "#0f172a", border: "1px solid #334155", borderRadius: 8 }} />
+        <Legend />
+        {Series(widget).map((s) => (
+          <Bar key={s.dataKey} dataKey={s.dataKey} fill={s.color ?? "#8884d8"} radius={[4, 4, 0, 0]} />
+        ))}
+      </BarChart>
+    </ResponsiveContainer>
+  );
+}
+
+function LineWidget({ widget, data }: { widget: WidgetSpec; data: Record<string, unknown>[] }) {
+  const xKey = XAxisKey(widget);
+  return (
+    <ResponsiveContainer width="100%" height="100%">
+      <LineChart data={data} margin={{ top: 10, right: 20, bottom: 10, left: 0 }}>
+        <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+        <XAxis dataKey={xKey} stroke="#94a3b8" />
+        <YAxis stroke="#94a3b8" />
+        <Tooltip contentStyle={{ background: "#0f172a", border: "1px solid #334155", borderRadius: 8 }} />
+        <Legend />
+        {Series(widget).map((s) => (
+          <Line key={s.dataKey} type="monotone" dataKey={s.dataKey} stroke={s.color ?? "#82ca9d"} />
+        ))}
+      </LineChart>
+    </ResponsiveContainer>
+  );
+}
+
+function PieWidget({ widget, data }: { widget: WidgetSpec; data: Record<string, unknown>[] }) {
+  const series = Series(widget);
+  const valueKey = series[0]?.dataKey ?? unit(data);
+  const nameKey = XAxisKey(widget) || (data[0] ? Object.keys(data[0]).find((k) => k !== valueKey) ?? valueKey : valueKey);
+  return (
+    <ResponsiveContainer width="100%" height="100%">
+      <PieChart>
+        <Tooltip contentStyle={{ background: "#0f172a", border: "1px solid #334155", borderRadius: 8 }} />
+        <Legend />
+        <Pie data={data} dataKey={valueKey} nameKey={nameKey} innerRadius={40} outerRadius={90} paddingAngle={2}>
+          {data.map((_, i) => (
+            <Cell key={i} fill={series[i % series.length]?.color ?? `hsl(${i * 40}, 60%, 60%)`} />
+          ))}
+        </Pie>
+      </PieChart>
+    </ResponsiveContainer>
+  );
+}
+
+function TableWidget({ data }: { data: Record<string, unknown>[] }) {
+  const columns = data.length ? Object.keys(data[0]) : [];
+  return (
+    <div className="h-full overflow-auto rounded-lg">
+      <table className="w-full text-sm text-slate-200">
+        <thead className="sticky top-0 bg-slate-800 text-left">
+          <tr>
+            {columns.map((col) => (
+              <th key={col} className="px-3 py-2 font-semibold capitalize">{col}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {data.map((row, i) => (
+            <tr key={i} className="border-t border-slate-800">
+              {columns.map((col) => (
+                <td key={col} className="px-3 py-1.5">{String(row[col])}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function StatWidget({ widget, data }: { widget: WidgetSpec; data: Record<string, unknown>[] }) {
+  const series = Series(widget);
+  const valueKey = series[0]?.dataKey ?? unit(data);
+  const value = data[0]?.[valueKey];
+  return (
+    <div className="flex h-full flex-col items-center justify-center">
+      <div className="text-3xl font-bold text-indigo-300">{String(value ?? "—")}</div>
+      <div className="mt-1 text-sm text-slate-400">{String(data[0]?.[XAxisKey(widget)] ?? valueKey)}</div>
+    </div>
+  );
+}
+
+export function WidgetRenderer({ widget, data }: { widget: WidgetSpec; data: Record<string, unknown>[] }) {
+  const inner = (() => {
+    switch (widget.type) {
+      case "bar":
+        return <BarWidget widget={widget} data={data} />;
+      case "line":
+        return <LineWidget widget={widget} data={data} />;
+      case "pie":
+        return <PieWidget widget={widget} data={data} />;
+      case "table":
+        return <TableWidget data={data} />;
+      case "stat":
+        return <StatWidget widget={widget} data={data} />;
+      default:
+        return <TableWidget data={data} />;
+    }
+  })();
+  return <Card title={widget.title}>{inner}</Card>;
+}
