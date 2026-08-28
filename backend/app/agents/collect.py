@@ -3,6 +3,21 @@
 from app.connectors.base import BaseConnector
 
 
+def _value(row: dict, *names: str) -> str | None:
+    """Read a value from a result row regardless of key casing.
+
+    MySQL's DictCursor returns uppercase column names (``TABLE_NAME``), while
+    other drivers may return lower-case. Look up case-insensitively so the
+    collector works against any connector.
+    """
+    lower = {k.lower(): v for k, v in row.items()}
+    for name in names:
+        value = lower.get(name.lower())
+        if value is not None:
+            return str(value)
+    return None
+
+
 async def describe_schema(connector: BaseConnector) -> str:
     """Return a text summary of tables and columns for the agent context.
 
@@ -16,7 +31,7 @@ async def describe_schema(connector: BaseConnector) -> str:
     )
     lines: list[str] = []
     for row in tables:
-        name = row.get("table_name")
+        name = _value(row, "table_name")
         if not name:
             continue
         cols = await connector.execute_query(
@@ -28,7 +43,9 @@ async def describe_schema(connector: BaseConnector) -> str:
             limit=500,
         )
         col_desc = ", ".join(
-            f"{c.get('column_name')} {c.get('data_type')}" for c in cols
+            f"{_value(c, 'column_name')} {_value(c, 'data_type')}"
+            for c in cols
+            if _value(c, "column_name")
         )
         lines.append(f"{name}({col_desc})")
     return "\n".join(lines) or "(no tables found)"
