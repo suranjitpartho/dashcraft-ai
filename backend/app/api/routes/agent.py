@@ -8,6 +8,9 @@ from app.agents.client import run_agent
 from app.core.db import get_session
 from app.core.security import decrypt_secret
 from app.models.connection import Connection
+from app.models.dashboard import Dashboard
+
+from .dashboards import DEFAULT_DASHBOARD_ID
 
 router = APIRouter(prefix="/agent", tags=["agent"])
 
@@ -38,4 +41,21 @@ async def agent_chat(
         data_dictionary=payload.data_dictionary,
         current_widgets=payload.current_widgets,
     )
+
+    # Persist any produced widget back onto the canvas state so the dashboard
+    # survives refreshes as the single source of truth.
+    widget = result.get("widget")
+    if widget is not None:
+        dashboard = session.get(Dashboard, DEFAULT_DASHBOARD_ID)
+        if dashboard is None:
+            dashboard = Dashboard(
+                id=DEFAULT_DASHBOARD_ID, name="Main Dashboard"
+            )
+            session.add(dashboard)
+            session.flush()
+        updated = list(dashboard.widgets) + [widget]
+        dashboard.widgets = updated
+        session.add(dashboard)
+        session.commit()
+
     return result
