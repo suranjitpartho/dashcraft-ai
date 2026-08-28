@@ -1,8 +1,12 @@
 from typing import Any
 
+import datetime
+import decimal
+
 import pytest
 
 import app.agents.client as client_module
+from app.agents.client import json_safe, marshal_rows
 from app.agents.state import WidgetSpec
 from tests.fake_llm import become
 
@@ -81,6 +85,31 @@ def _router(intent: str):
         }
 
     return route
+
+
+def test_json_safe_converts_decimal_and_datetime() -> None:
+    rows = [
+        {
+            "month": "Jan",
+            "amount": decimal.Decimal("1200.50"),
+            "sold_at": datetime.datetime(2026, 1, 1, 9, 30),
+            "flag": b"ok",
+        }
+    ]
+    cleaned = marshal_rows(rows)
+    assert cleaned == [
+        {
+            "month": "Jan",
+            "amount": 1200.5,
+            "sold_at": "2026-01-01T09:30:00",
+            "flag": "ok",
+        }
+    ]
+    # Every value must be JSON-serializable now.
+    import json
+
+    json.dumps(cleaned)
+    assert json_safe("plain") == "plain"
 
 
 @pytest.mark.asyncio
