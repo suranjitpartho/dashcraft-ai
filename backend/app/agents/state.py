@@ -18,6 +18,7 @@ class WidgetSpec(TypedDict, total=False):
     sql: str
     layout: dict[str, int]  # {"x": 0, "y": 0, "w": 6, "h": 4}
     recharts_config: dict[str, Any]
+    data: list[dict[str, Any]]  # rows backing the chart for rendering
 
 
 class GraphState(TypedDict, total=False):
