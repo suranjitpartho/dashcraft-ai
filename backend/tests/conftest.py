@@ -24,7 +24,7 @@ def client_fixture(monkeypatch: pytest.MonkeyPatch):
     SQLModel.metadata.create_all(engine)
 
     # Point the app's startup hook at the in-memory database instead of
-    # whatever DATABASE_URL points at on this machine.
+    # whatever the settings resolve to on this machine.
     monkeypatch.setattr(main_module, "engine", engine)
 
     def override_session():
