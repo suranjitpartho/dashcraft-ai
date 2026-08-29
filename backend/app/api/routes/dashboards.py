@@ -15,7 +15,7 @@ DEFAULT_DASHBOARD_ID = 1
 class DashboardPayload(BaseModel):
     name: str | None = None
     theme: str | None = None
-    widgets: list[dict[str, Any]] = []
+    widgets: list[dict[str, Any]] | None = None
 
 
 class DashboardRead(BaseModel):
@@ -66,7 +66,8 @@ def update_dashboard(
         dashboard.name = payload.name
     if payload.theme is not None:
         dashboard.theme = payload.theme
-    dashboard.widgets = payload.widgets
+    if payload.widgets is not None:
+        dashboard.widgets = payload.widgets
     session.add(dashboard)
     session.commit()
     session.refresh(dashboard)
