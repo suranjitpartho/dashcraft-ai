@@ -27,6 +27,12 @@ async def lifespan(app: FastAPI):
                     "ADD COLUMN IF NOT EXISTS theme VARCHAR NOT NULL DEFAULT 'indigo'"
                 )
             )
+            conn.execute(
+                sa_text(
+                    "ALTER TABLE dashboards "
+                    "ADD COLUMN IF NOT EXISTS connection_id INTEGER"
+                )
+            )
     SQLModel.metadata.create_all(engine)
     yield
 

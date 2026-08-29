@@ -47,19 +47,25 @@ def test_agent_chat_persists_widget_to_dashboard(
 
     monkeypatch.setattr(agent_route, "run_agent", fake_run_agent)
 
+    dashboard = client.post(
+        "/dashboards",
+        json={"name": "Sales", "connection_id": connection_id},
+    )
+    assert dashboard.status_code == 200
+
     response = client.post(
         "/agent/chat",
         json={
-            "connection_id": connection_id,
+            "dashboard_id": dashboard.json()["id"],
             "input": "show monthly revenue",
         },
     )
     assert response.status_code == 200
     assert response.json()["widget"] == widget
 
-    dashboard = client.get(f"/dashboards/{agent_route.DEFAULT_DASHBOARD_ID}")
-    assert dashboard.status_code == 200
-    assert dashboard.json()["widgets"] == [widget]
+    reloaded = client.get(f"/dashboards/{dashboard.json()['id']}")
+    assert reloaded.status_code == 200
+    assert reloaded.json()["widgets"] == [widget]
 
 
 def test_agent_chat_no_widget_does_not_persist(
@@ -70,16 +76,22 @@ def test_agent_chat_no_widget_does_not_persist(
 
     monkeypatch.setattr(agent_route, "run_agent", fake_run_agent)
 
+    dashboard = client.post(
+        "/dashboards",
+        json={"name": "Sales", "connection_id": connection_id},
+    )
+    assert dashboard.status_code == 200
+
     response = client.post(
         "/agent/chat",
         json={
-            "connection_id": connection_id,
+            "dashboard_id": dashboard.json()["id"],
             "input": "hello",
         },
     )
     assert response.status_code == 200
     assert response.json()["widget"] is None
 
-    dashboard = client.get(f"/dashboards/{agent_route.DEFAULT_DASHBOARD_ID}")
-    assert dashboard.status_code == 200
-    assert dashboard.json()["widgets"] == []
+    reloaded = client.get(f"/dashboards/{dashboard.json()['id']}")
+    assert reloaded.status_code == 200
+    assert reloaded.json()["widgets"] == []
