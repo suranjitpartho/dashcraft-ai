@@ -3,11 +3,13 @@ import { AppStateProvider, useAppState } from "./context/AppState";
 import { ChatSidebar } from "./components/ChatSidebar";
 import { DashboardCanvas } from "./components/DashboardCanvas";
 import { ThemeToggle } from "./components/ThemeToggle";
+import { WidgetEditPanel } from "./components/WidgetEditPanel";
+import { getAccent } from "./theme/dashboardAccents";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 
 function Workspace() {
-  const { widgets, onLayoutChange, connections } = useAppState();
+  const { widgets, onLayoutChange, connections, theme, drawer } = useAppState();
   const [apiStatus, setApiStatus] = useState<"checking" | "online" | "offline">(
     "checking",
   );
@@ -20,6 +22,8 @@ function Workspace() {
       )
       .catch(() => setApiStatus("offline"));
   }, []);
+
+  const accent = getAccent(theme);
 
   return (
     <div className="flex h-screen bg-surface text-text-primary">
@@ -48,7 +52,10 @@ function Workspace() {
             <ThemeToggle />
           </div>
         </header>
-        <section className="p-6">
+        <section
+          className="dashboard-scope p-6"
+          style={{ ["--dashboard-accent" as string]: accent.accent }}
+        >
           {widgets.length === 0 ? (
             <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-border bg-surface-raised text-text-muted">
               Ask the sidebar to add your first chart.
@@ -58,6 +65,7 @@ function Workspace() {
           )}
         </section>
       </main>
+      {drawer && <WidgetEditPanel />}
     </div>
   );
 }

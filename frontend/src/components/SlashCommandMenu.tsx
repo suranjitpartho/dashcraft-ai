@@ -26,6 +26,8 @@ export const SlashCommandMenu = forwardRef<SlashMenuHandle, {
     removeWidget,
     renameWidget,
     refreshDashboard,
+    openWidgetEdit,
+    openThemeEdit,
   } = useAppState();
   const [step, setStep] = useState<Step>({ kind: "pick-command" });
   const [title, setTitle] = useState("");
@@ -66,7 +68,9 @@ export const SlashCommandMenu = forwardRef<SlashMenuHandle, {
     newTitle: string,
   ) => {
     setStep({ kind: "busy" });
-    if (command.name === "remove" && widgetId) {
+    if (command.name === "edit" && widgetId) {
+      openWidgetEdit(widgetId);
+    } else if (command.name === "remove" && widgetId) {
       removeWidget(widgetId);
       onFeedback("Removed widget.");
     } else if (command.name === "rename" && widgetId) {
@@ -75,6 +79,8 @@ export const SlashCommandMenu = forwardRef<SlashMenuHandle, {
     } else if (command.name === "refresh") {
       const summary = await refreshDashboard();
       onFeedback(summary);
+    } else if (command.name === "theme") {
+      openThemeEdit();
     }
     close();
   };

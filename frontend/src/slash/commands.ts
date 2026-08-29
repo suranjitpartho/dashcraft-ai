@@ -7,6 +7,12 @@ export interface SlashCommand {
 
 export const SLASH_COMMANDS: SlashCommand[] = [
   {
+    name: "edit",
+    description: "Open the editor to change a widget",
+    needsWidget: true,
+    needsTitle: false,
+  },
+  {
     name: "remove",
     description: "Remove a widget from the dashboard",
     needsWidget: true,
@@ -23,6 +29,12 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     description: "Rename a widget's title",
     needsWidget: true,
     needsTitle: true,
+  },
+  {
+    name: "theme",
+    description: "Change this dashboard's accent theme",
+    needsWidget: false,
+    needsTitle: false,
   },
 ];
 

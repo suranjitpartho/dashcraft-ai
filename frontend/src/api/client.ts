@@ -68,10 +68,14 @@ export function getDashboard(id: number): Promise<Dashboard> {
 
 export function saveDashboard(
   id: number,
-  widgets: WidgetSpec[],
+  payload: {
+    name?: string;
+    theme?: string;
+    widgets?: WidgetSpec[];
+  },
 ): Promise<Dashboard> {
   return request<Dashboard>(`/dashboards/${id}`, {
     method: "PUT",
-    body: JSON.stringify({ widgets }),
+    body: JSON.stringify(payload),
   });
 }

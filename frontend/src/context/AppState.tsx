@@ -3,17 +3,29 @@ import * as api from "../api/client";
 import { DEFAULT_DASHBOARD_ID } from "../types/dashboard";
 import type { Connection, NewConnectionInput } from "../types/connection";
 import type { WidgetSpec } from "../types/widget";
+import { DEFAULT_ACCENT_ID } from "../theme/dashboardAccents";
 
 export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
 }
 
+export type DrawerState =
+  | { mode: "widget"; widgetId: string }
+  | { mode: "theme" }
+  | null;
+
 interface AppStateValue {
   connections: Connection[];
   activeConnectionId: number | null;
   setActiveConnectionId: (id: number) => void;
   widgets: WidgetSpec[];
+  theme: string;
+  setTheme: (themeId: string) => void;
+  drawer: DrawerState;
+  openWidgetEdit: (widgetId: string) => void;
+  openThemeEdit: () => void;
+  closeDrawer: () => void;
   messages: ChatMessage[];
   busy: boolean;
   connBusy: boolean;
@@ -22,6 +34,7 @@ interface AppStateValue {
   addConnection: (input: NewConnectionInput) => Promise<Connection>;
   testConnection: (id: number) => Promise<boolean>;
   onLayoutChange: (widgets: WidgetSpec[]) => void;
+  updateWidget: (id: string, patch: Partial<WidgetSpec>) => void;
   removeWidget: (id: string) => void;
   renameWidget: (id: string, title: string) => void;
   refreshDashboard: () => Promise<string>;
@@ -34,6 +47,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [connections, setConnections] = useState<Connection[]>([]);
   const [activeConnectionId, setActiveConnectionId] = useState<number | null>(null);
   const [widgets, setWidgets] = useState<WidgetSpec[]>([]);
+  const [theme, setThemeState] = useState<string>(DEFAULT_ACCENT_ID);
+  const [drawer, setDrawer] = useState<DrawerState>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [busy, setBusy] = useState(false);
   const [connBusy, setConnBusy] = useState(false);
@@ -61,7 +76,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     api
       .getDashboard(DEFAULT_DASHBOARD_ID)
       .then((dashboard) => {
-        if (!cancelled) setWidgets(dashboard.widgets);
+        if (cancelled) return;
+        setWidgets(dashboard.widgets);
+        setThemeState(dashboard.theme);
       })
       .catch((err) => setError(String(err)));
     return () => {
@@ -72,8 +89,36 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const persistWidgets = useCallback((next: WidgetSpec[]) => {
     setWidgets(next);
     api
-      .saveDashboard(DEFAULT_DASHBOARD_ID, next)
+      .saveDashboard(DEFAULT_DASHBOARD_ID, { widgets: next })
       .catch((err) => setError(String(err)));
+  }, []);
+
+  const updateWidget = useCallback(
+    (id: string, patch: Partial<WidgetSpec>) => {
+      persistWidgets(
+        widgets.map((w) => (w.id === id ? { ...w, ...patch } : w)),
+      );
+    },
+    [persistWidgets, widgets],
+  );
+
+  const setTheme = useCallback((themeId: string) => {
+    setThemeState(themeId);
+    api
+      .saveDashboard(DEFAULT_DASHBOARD_ID, { theme: themeId })
+      .catch((err) => setError(String(err)));
+  }, []);
+
+  const openWidgetEdit = useCallback((widgetId: string) => {
+    setDrawer({ mode: "widget", widgetId });
+  }, []);
+
+  const openThemeEdit = useCallback(() => {
+    setDrawer({ mode: "theme" });
+  }, []);
+
+  const closeDrawer = useCallback(() => {
+    setDrawer(null);
   }, []);
 
   const onLayoutChange = useCallback(
@@ -160,11 +205,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     (id: string, title: string) => {
       const clean = title.trim();
       if (!clean) return;
-      persistWidgets(
-        widgets.map((w) => (w.id === id ? { ...w, title: clean } : w)),
-      );
+      updateWidget(id, { title: clean });
     },
-    [persistWidgets, widgets],
+    [updateWidget],
   );
 
   const refreshDashboard = useCallback(async (): Promise<string> => {
@@ -205,6 +248,12 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       activeConnectionId,
       setActiveConnectionId,
       widgets,
+      theme,
+      setTheme,
+      drawer,
+      openWidgetEdit,
+      openThemeEdit,
+      closeDrawer,
       messages,
       busy,
       connBusy,
@@ -213,12 +262,13 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       addConnection,
       testConnection,
       onLayoutChange,
+      updateWidget,
       removeWidget,
       renameWidget,
       refreshDashboard,
       pushAssistant,
     }),
-    [connections, activeConnectionId, widgets, messages, busy, connBusy, error, sendMessage, addConnection, testConnection, onLayoutChange, removeWidget, renameWidget, refreshDashboard, pushAssistant],
+    [connections, activeConnectionId, widgets, theme, setTheme, drawer, openWidgetEdit, openThemeEdit, closeDrawer, messages, busy, connBusy, error, sendMessage, addConnection, testConnection, onLayoutChange, updateWidget, removeWidget, renameWidget, refreshDashboard, pushAssistant],
   );
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;
