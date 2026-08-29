@@ -19,6 +19,8 @@ class Dashboard(SQLModel, table=True):
 
     id: int = Field(default=None, primary_key=True)
     name: str = Field(default="Main Dashboard", index=True)
+    # Accent/theme preset id (see frontend/src/theme/dashboardAccents.ts).
+    theme: str = Field(default="indigo")
     # Serialized list of WidgetSpec (see app/agents/state.py).
     widgets: list[dict[str, Any]] = Field(
         default_factory=list,

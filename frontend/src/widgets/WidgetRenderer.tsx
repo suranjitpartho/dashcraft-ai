@@ -9,6 +9,26 @@ const C = {
   tooltipBorder: "var(--chart-tooltip-border)",
 };
 
+const SHADES = [
+  "var(--chart-shade-4)", // main accent — always the first slice (like bars)
+  "var(--chart-shade-2)",
+  "var(--chart-shade-6)",
+  "var(--chart-shade-1)",
+  "var(--chart-shade-5)",
+  "var(--chart-shade-0)",
+  "var(--chart-shade-3)",
+  "var(--chart-shade-7)",
+];
+
+const SERIES = [
+  "var(--chart-series-0)",
+  "var(--chart-series-1)",
+  "var(--chart-series-2)",
+  "var(--chart-series-3)",
+  "var(--chart-series-4)",
+  "var(--chart-series-5)",
+];
+
 const tooltipStyle = {
   background: C.tooltipBg,
   border: "1px solid",
@@ -31,7 +51,7 @@ export interface WidgetData {
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="flex h-full flex-col rounded-xl bg-surface-raised p-3">
+    <div className="flex h-full flex-col rounded-lg bg-surface-raised p-3">
       <h3 className="mb-2 text-sm font-semibold text-text-primary">{title}</h3>
       <div className="min-h-0 flex-1">{children}</div>
     </div>
@@ -62,8 +82,13 @@ function BarWidget({ widget, data }: { widget: WidgetSpec; data: Record<string, 
         <YAxis stroke={C.axis} />
         <Tooltip contentStyle={tooltipStyle} formatter={tooltipFormatter} />
         <Legend />
-        {Series(widget).map((s) => (
-          <Bar key={s.dataKey} dataKey={s.dataKey} fill={s.color ?? "#8884d8"} radius={[4, 4, 0, 0]} />
+        {Series(widget).map((s, i) => (
+          <Bar
+            key={s.dataKey}
+            dataKey={s.dataKey}
+            fill={SERIES[i % SERIES.length]}
+            radius={[4, 4, 0, 0]}
+          />
         ))}
       </BarChart>
     </ResponsiveContainer>
@@ -80,8 +105,13 @@ function LineWidget({ widget, data }: { widget: WidgetSpec; data: Record<string,
         <YAxis stroke={C.axis} />
         <Tooltip contentStyle={tooltipStyle} formatter={tooltipFormatter} />
         <Legend />
-        {Series(widget).map((s) => (
-          <Line key={s.dataKey} type="monotone" dataKey={s.dataKey} stroke={s.color ?? "#82ca9d"} />
+        {Series(widget).map((s, i) => (
+          <Line
+            key={s.dataKey}
+            type="monotone"
+            dataKey={s.dataKey}
+            stroke={SERIES[i % SERIES.length]}
+          />
         ))}
       </LineChart>
     </ResponsiveContainer>
@@ -97,9 +127,9 @@ function PieWidget({ widget, data }: { widget: WidgetSpec; data: Record<string, 
       <PieChart>
         <Tooltip contentStyle={tooltipStyle} formatter={tooltipFormatter} />
         <Legend />
-        <Pie data={data} dataKey={valueKey} nameKey={nameKey} innerRadius={40} outerRadius={90} paddingAngle={2}>
+        <Pie data={data} dataKey={valueKey} nameKey={nameKey} innerRadius={40} outerRadius={90} paddingAngle={2} stroke="none">
           {data.map((_, i) => (
-            <Cell key={i} fill={series[i % series.length]?.color ?? `hsl(${i * 40}, 60%, 60%)`} />
+            <Cell key={i} fill={SHADES[i % SHADES.length]} stroke="none" />
           ))}
         </Pie>
       </PieChart>
@@ -139,7 +169,12 @@ function StatWidget({ widget, data }: { widget: WidgetSpec; data: Record<string,
   const value = data[0]?.[valueKey];
   return (
     <div className="flex h-full flex-col items-center justify-center">
-      <div className="text-3xl font-bold text-accent">{formatValue(value) || "—"}</div>
+      <div
+        className="text-3xl font-bold"
+        style={{ color: "var(--dashboard-accent)" }}
+      >
+        {formatValue(value) || "—"}
+      </div>
       <div className="mt-1 text-sm text-text-muted">{String(data[0]?.[XAxisKey(widget)] ?? valueKey)}</div>
     </div>
   );

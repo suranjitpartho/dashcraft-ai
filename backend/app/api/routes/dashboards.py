@@ -14,12 +14,14 @@ DEFAULT_DASHBOARD_ID = 1
 
 class DashboardPayload(BaseModel):
     name: str | None = None
+    theme: str | None = None
     widgets: list[dict[str, Any]] = []
 
 
 class DashboardRead(BaseModel):
     id: int
     name: str
+    theme: str
     widgets: list[dict[str, Any]]
     updated_at: str
 
@@ -28,6 +30,7 @@ def _to_read(dashboard: Dashboard) -> DashboardRead:
     return DashboardRead(
         id=dashboard.id,  # type: ignore[arg-type]
         name=dashboard.name,
+        theme=dashboard.theme,
         widgets=dashboard.widgets,
         updated_at=dashboard.updated_at.isoformat(),
     )
@@ -61,6 +64,8 @@ def update_dashboard(
     dashboard = _ensure(session, dashboard_id)
     if payload.name is not None:
         dashboard.name = payload.name
+    if payload.theme is not None:
+        dashboard.theme = payload.theme
     dashboard.widgets = payload.widgets
     session.add(dashboard)
     session.commit()

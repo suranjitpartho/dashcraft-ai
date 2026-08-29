@@ -27,10 +27,10 @@
   --text-muted: #5a6678;       /* secondary text            */
   --text-faint: #8290a5;       /* placeholder / disabled     */
 
-  --accent: #4f46e5;           /* primary action            */
-  --accent-hover: #4338ca;     /* primary action hover      */
-  --accent-contrast: #ffffff;  /* text on accent            */
-  --accent-soft: rgba(79, 70, 229, 0.12);
+  --accent: #475569;           /* primary action (muted slate)   */
+  --accent-hover: #334155;     /* primary action hover           */
+  --accent-contrast: #ffffff;  /* text on accent                 */
+  --accent-soft: rgba(71, 85, 105, 0.12);
 
   --success: #16a34a;
   --success-bg: rgba(22, 163, 74, 0.12);
@@ -44,6 +44,9 @@
   --chart-axis: #5a6678;
   --chart-tooltip-bg: #ffffff;
   --chart-tooltip-border: #d6dbe6;
+
+  /* Per-dashboard accent; overridden by JS from the active Dashboard.theme. */
+  --dashboard-accent: #6366f1;
 }
 
 /* Dark theme */
@@ -59,10 +62,10 @@
   --text-muted: #94a3b8;
   --text-faint: #64748b;
 
-  --accent: #6366f1;
-  --accent-hover: #818cf8;
-  --accent-contrast: #ffffff;
-  --accent-soft: rgba(99, 102, 241, 0.16);
+  --accent: #cbd5e1;           /* primary action (muted slate)   */
+  --accent-hover: #e2e8f0;     /* primary action hover           */
+  --accent-contrast: #0f172a;  /* text on accent                 */
+  --accent-soft: rgba(203, 213, 225, 0.16);
 
   --success: #4ade80;
   --success-bg: rgba(74, 222, 128, 0.14);
@@ -100,6 +103,32 @@
   --color-danger-bg: var(--danger-bg);
   --color-warning: var(--warning);
   --color-warning-bg: var(--warning-bg);
+}
+
+/*
+ * Per-dashboard accent scope.
+ *
+ * The app applies the active dashboard's accent by setting the
+ * `--dashboard-accent` custom property (inline) on the canvas wrapper. All
+ * chart colors are derived from that single accent via color-mix, so every
+ * widget stays cohesive with the branded accent — no per-widget color picking.
+ */
+.dashboard-scope {
+  --chart-series-0: var(--dashboard-accent);
+  --chart-series-1: color-mix(in oklab, var(--dashboard-accent) 55%, #cbd5e1);
+  --chart-series-2: color-mix(in oklab, var(--dashboard-accent) 55%, #1e293b);
+  --chart-series-3: color-mix(in oklab, var(--dashboard-accent) 60%, white);
+  --chart-series-4: color-mix(in oklab, var(--dashboard-accent) 75%, black);
+  --chart-series-5: color-mix(in oklab, var(--dashboard-accent) 30%, #e2e8f0);
+
+  --chart-shade-0: color-mix(in oklab, var(--dashboard-accent) 20%, white);
+  --chart-shade-1: color-mix(in oklab, var(--dashboard-accent) 38%, white);
+  --chart-shade-2: color-mix(in oklab, var(--dashboard-accent) 60%, white);
+  --chart-shade-3: color-mix(in oklab, var(--dashboard-accent) 78%, white);
+  --chart-shade-4: var(--dashboard-accent);
+  --chart-shade-5: color-mix(in oklab, var(--dashboard-accent) 80%, black);
+  --chart-shade-6: color-mix(in oklab, var(--dashboard-accent) 62%, black);
+  --chart-shade-7: color-mix(in oklab, var(--dashboard-accent) 45%, black);
 }
 
 @layer base {
