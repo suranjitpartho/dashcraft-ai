@@ -1,5 +1,7 @@
 """Agent client: run the compiled graph over a single per-turn connection."""
 
+import datetime
+import decimal
 from typing import Any
 
 from app.agents.collect import describe_schema
@@ -8,6 +10,30 @@ from app.agents.prompts import MAX_RETRIES
 from app.agents.state import GraphState, WidgetSpec
 from app.connectors.factory import build_connector
 from app.models.connection import Connection
+
+
+def json_safe(value: Any) -> Any:
+    """Coerce a value into a JSON-serializable form.
+
+    MySQL result rows routinely carry ``Decimal`` (currency columns) and
+    ``datetime`` values that neither FastAPI responses nor the Postgres JSON
+    column can serialize. Recursively convert them to plain floats/strings.
+    """
+    if isinstance(value, decimal.Decimal):
+        return float(value)
+    if isinstance(value, datetime.datetime) or isinstance(value, datetime.date):
+        return value.isoformat()
+    if isinstance(value, (bytes, bytearray)):
+        return value.decode(errors="replace")
+    if isinstance(value, dict):
+        return {str(k): json_safe(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [json_safe(v) for v in value]
+    return value
+
+
+def marshal_rows(rows: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
+    return [json_safe(row) for row in (rows or [])]
 
 
 async def run_agent(
@@ -59,10 +85,13 @@ async def run_agent(
                 f"Last error: {result['sql_error']}"
             )
         elif result.get("chart_spec"):
-            widget = result["chart_spec"]
+            widget = {
+                **result["chart_spec"],
+                "data": marshal_rows(result.get("query_result")),
+            }
             reply = f"Here is a {widget['type']} chart of {widget['title']}."
         elif result.get("query_result"):
-            rows = result["query_result"]
+            rows = marshal_rows(result["query_result"])
             first_col = next(iter(rows[0].keys()), "")
             widget = {
                 "id": f"w-{abs(hash(user_input)) % 1_000_000}",
@@ -70,6 +99,7 @@ async def run_agent(
                 "title": user_input[:40],
                 "sql": result.get("pending_sql") or "",
                 "layout": {"x": 0, "y": len(current_widgets or []), "w": 6, "h": 4},
+                "data": rows,
                 "recharts_config": {
                     "type": "table",
                     "title": user_input[:40],
@@ -87,5 +117,5 @@ async def run_agent(
         "intent": intent,
         "reply": reply,
         "widget": widget,
-        "query_result": result.get("query_result"),
+        "query_result": marshal_rows(result.get("query_result")),
     }

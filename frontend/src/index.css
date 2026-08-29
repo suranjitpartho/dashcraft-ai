@@ -1,1 +1,180 @@
 @import "tailwindcss";
+
+/* Dark mode is toggled via a `.dark` class on <html> (set by ThemeProvider),
+   so users can manually override the OS preference. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Semantic design tokens.
+ *
+ * Actual runtime values live in :root (light) and .dark (dark). `@theme inline`
+ * maps the bare `--surface`, `--text-*`, etc. variables onto Tailwind color
+ * utilities (`bg-surface`, `text-primary`, …). Everything in the app should
+ * reference these tokens, never raw hex/slate classes, so a theme edit is a
+ * single-file change and light/dark stay in sync.
+ */
+
+/* Light theme (default) */
+:root {
+  --surface: #eef1f6;          /* page background          */
+  --surface-raised: #ffffff;   /* cards / sidebar / canvas  */
+  --surface-nested: #f4f6fb;   /* inputs, hovers, menus     */
+  --surface-hover: #e9edf5;    /* interactive hover surface */
+  --border: #d6dbe6;           /* default border            */
+  --border-strong: #b6bfd0;    /* focus border              */
+
+  --text-primary: #16202e;     /* primary text              */
+  --text-muted: #5a6678;       /* secondary text            */
+  --text-faint: #8290a5;       /* placeholder / disabled     */
+
+  --accent: #475569;           /* primary action (muted slate)   */
+  --accent-hover: #334155;     /* primary action hover           */
+  --accent-contrast: #ffffff;  /* text on accent                 */
+  --accent-soft: rgba(71, 85, 105, 0.12);
+
+  --success: #16a34a;
+  --success-bg: rgba(22, 163, 74, 0.12);
+  --danger: #dc2626;
+  --danger-bg: rgba(220, 38, 38, 0.12);
+  --warning: #d97706;
+  --warning-bg: rgba(217, 119, 6, 0.14);
+
+  /* Chart chrome (used by Recharts via var(--chart-*)) */
+  --chart-grid: #d6dbe6;
+  --chart-axis: #5a6678;
+  --chart-tooltip-bg: #ffffff;
+  --chart-tooltip-border: #d6dbe6;
+
+  /* Per-dashboard accent; overridden by JS from the active Dashboard.theme. */
+  --dashboard-accent: #6366f1;
+}
+
+/* Dark theme */
+.dark {
+  --surface: #020617;
+  --surface-raised: #0f172a;
+  --surface-nested: #1e293b;
+  --surface-hover: #273449;
+  --border: #334155;
+  --border-strong: #64748b;
+
+  --text-primary: #e2e8f0;
+  --text-muted: #94a3b8;
+  --text-faint: #64748b;
+
+  --accent: #cbd5e1;           /* primary action (muted slate)   */
+  --accent-hover: #e2e8f0;     /* primary action hover           */
+  --accent-contrast: #0f172a;  /* text on accent                 */
+  --accent-soft: rgba(203, 213, 225, 0.16);
+
+  --success: #4ade80;
+  --success-bg: rgba(74, 222, 128, 0.14);
+  --danger: #f87171;
+  --danger-bg: rgba(248, 113, 113, 0.14);
+  --warning: #fbbf24;
+  --warning-bg: rgba(251, 191, 36, 0.16);
+
+  --chart-grid: #334155;
+  --chart-axis: #94a3b8;
+  --chart-tooltip-bg: #0f172a;
+  --chart-tooltip-border: #334155;
+}
+
+@theme inline {
+  --color-surface: var(--surface);
+  --color-surface-raised: var(--surface-raised);
+  --color-surface-nested: var(--surface-nested);
+  --color-surface-hover: var(--surface-hover);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+
+  --color-text-primary: var(--text-primary);
+  --color-text-muted: var(--text-muted);
+  --color-text-faint: var(--text-faint);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-contrast: var(--accent-contrast);
+  --color-accent-soft: var(--accent-soft);
+
+  --color-success: var(--success);
+  --color-success-bg: var(--success-bg);
+  --color-danger: var(--danger);
+  --color-danger-bg: var(--danger-bg);
+  --color-warning: var(--warning);
+  --color-warning-bg: var(--warning-bg);
+}
+
+/*
+ * Per-dashboard accent scope.
+ *
+ * The app applies the active dashboard's accent by setting the
+ * `--dashboard-accent` custom property (inline) on the canvas wrapper. All
+ * chart colors are derived from that single accent via color-mix, so every
+ * widget stays cohesive with the branded accent — no per-widget color picking.
+ */
+.dashboard-scope {
+  --chart-series-0: var(--dashboard-accent);
+  --chart-series-1: color-mix(in oklab, var(--dashboard-accent) 55%, #cbd5e1);
+  --chart-series-2: color-mix(in oklab, var(--dashboard-accent) 55%, #1e293b);
+  --chart-series-3: color-mix(in oklab, var(--dashboard-accent) 60%, white);
+  --chart-series-4: color-mix(in oklab, var(--dashboard-accent) 75%, black);
+  --chart-series-5: color-mix(in oklab, var(--dashboard-accent) 30%, #e2e8f0);
+
+  --chart-shade-0: color-mix(in oklab, var(--dashboard-accent) 20%, white);
+  --chart-shade-1: color-mix(in oklab, var(--dashboard-accent) 38%, white);
+  --chart-shade-2: color-mix(in oklab, var(--dashboard-accent) 60%, white);
+  --chart-shade-3: color-mix(in oklab, var(--dashboard-accent) 78%, white);
+  --chart-shade-4: var(--dashboard-accent);
+  --chart-shade-5: color-mix(in oklab, var(--dashboard-accent) 80%, black);
+  --chart-shade-6: color-mix(in oklab, var(--dashboard-accent) 62%, black);
+  --chart-shade-7: color-mix(in oklab, var(--dashboard-accent) 45%, black);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    background-color: var(--surface);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* --- Themed scrollbars (WebKit / Chromium / Safari) --- */
+  * {
+    scrollbar-width: thin;               /* Firefox */
+    scrollbar-color: var(--border-strong) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--border-strong);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--text-faint);
+  }
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+}
+
+/* react-grid-layout resize corner marker — use themed token so it stays
+   visible in both light and dark (library default is opaque black).
+   Scoped under .dashboard-scope with extra specificity so it beats the
+   library's identical unlayered rule regardless of CSS order. */
+.dashboard-scope .react-grid-item > .react-resizable-handle::after {
+  border-right: 2px solid var(--border-strong);
+  border-bottom: 2px solid var(--border-strong);
+}

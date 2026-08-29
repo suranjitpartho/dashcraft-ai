@@ -1,47 +1,52 @@
-import { useEffect, useState } from "react";
+import { AppStateProvider, useAppState } from "./context/AppState";
+import { ChatSidebar } from "./components/ChatSidebar";
+import { DashboardCanvas } from "./components/DashboardCanvas";
+import { DashboardSwitcher } from "./components/DashboardSwitcher";
+import { ThemeToggle } from "./components/ThemeToggle";
+import { WidgetEditPanel } from "./components/WidgetEditPanel";
+import { getAccent } from "./theme/dashboardAccents";
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
-
-type ApiStatus = "checking" | "online" | "offline";
-
-const STATUS_STYLES: Record<ApiStatus, string> = {
-  checking: "bg-slate-100 text-slate-500",
-  online: "bg-emerald-100 text-emerald-700",
-  offline: "bg-red-100 text-red-700",
-};
-
-const STATUS_LABELS: Record<ApiStatus, string> = {
-  checking: "Connecting to API…",
-  online: "API connected",
-  offline: "API unreachable",
-};
-
-function App() {
-  const [apiStatus, setApiStatus] = useState<ApiStatus>("checking");
-
-  useEffect(() => {
-    fetch(`${API_BASE_URL}/health`)
-      .then((res) => res.json())
-      .then((data: { status?: string }) =>
-        setApiStatus(data.status === "ok" ? "online" : "offline"),
-      )
-      .catch(() => setApiStatus("offline"));
-  }, []);
+function Workspace() {
+  const { widgets, onLayoutChange, theme, drawer } = useAppState();
+  const accent = getAccent(theme);
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-6 bg-slate-950 text-slate-50">
-      <h1 className="text-4xl font-bold tracking-tight">
-        DashCraft <span className="text-indigo-400">AI</span>
-      </h1>
-      <p className="max-w-md text-center text-slate-400">
-        Describe your dashboard. Watch it build itself.
-      </p>
-      <span
-        className={`rounded-full px-4 py-1.5 text-sm font-medium ${STATUS_STYLES[apiStatus]}`}
-      >
-        {STATUS_LABELS[apiStatus]}
-      </span>
-    </main>
+    <div className="flex h-screen bg-surface text-text-primary">
+      <ChatSidebar />
+      <main className="flex-1 overflow-auto">
+        <header className="flex items-center justify-between border-b border-border bg-surface px-4 py-2">
+          <h1 className="text-lg font-bold tracking-tight">
+            DashCraft{" "}
+            <span className="text-accent">AI</span>
+          </h1>
+          <div className="flex items-center gap-3 text-xs text-text-muted">
+            <DashboardSwitcher />
+            <ThemeToggle />
+          </div>
+        </header>
+        <section
+          className="dashboard-scope p-6"
+          style={{ ["--dashboard-accent" as string]: accent.accent }}
+        >
+          {widgets.length === 0 ? (
+            <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-border bg-surface-raised text-text-muted">
+              Ask the sidebar to add your first chart.
+            </div>
+          ) : (
+            <DashboardCanvas widgets={widgets} onLayoutChange={onLayoutChange} />
+          )}
+        </section>
+      </main>
+      {drawer && <WidgetEditPanel />}
+    </div>
+  );
+}
+
+function App() {
+  return (
+    <AppStateProvider>
+      <Workspace />
+    </AppStateProvider>
   );
 }
 
