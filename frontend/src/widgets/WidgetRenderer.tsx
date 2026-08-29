@@ -5,9 +5,14 @@ import type { WidgetSpec } from "../types/widget";
 const C = {
   grid: "var(--chart-grid)",
   axis: "var(--chart-axis)",
+  legend: "var(--text-muted)",
   tooltipBg: "var(--chart-tooltip-bg)",
   tooltipBorder: "var(--chart-tooltip-border)",
 };
+
+const legendFormatter = (value: unknown) => (
+  <span style={{ color: C.legend, fontSize: 11 }}>{String(value)}</span>
+);
 
 const SHADES = [
   "var(--chart-shade-4)", // main accent — always the first slice (like bars)
@@ -45,6 +50,19 @@ function formatValue(value: unknown): string {
 
 const tooltipFormatter = (value: unknown) => formatValue(value);
 
+function formatAxisTick(value: unknown): string {
+  const n = Number(value);
+  if (Number.isFinite(n) && Math.abs(n) >= 1000) {
+    const abs = Math.abs(n);
+    const sign = n < 0 ? "-" : "";
+    const suffix = abs >= 1e9 ? "B" : abs >= 1e6 ? "M" : abs >= 1e3 ? "k" : "";
+    const scaled = abs >= 1e9 ? abs / 1e9 : abs >= 1e6 ? abs / 1e6 : abs / 1e3;
+    const trimmed = Number.isInteger(scaled) ? scaled.toString() : scaled.toFixed(1);
+    return `${sign}${trimmed}${suffix}`;
+  }
+  return formatValue(value);
+}
+
 export interface WidgetData {
   widgets: Record<string, unknown>[];
 }
@@ -78,10 +96,10 @@ function BarWidget({ widget, data }: { widget: WidgetSpec; data: Record<string, 
     <ResponsiveContainer width="100%" height="100%">
       <BarChart data={data} margin={{ top: 10, right: 20, bottom: 10, left: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke={C.grid} />
-        <XAxis dataKey={xKey} stroke={C.axis} />
-        <YAxis stroke={C.axis} />
+        <XAxis dataKey={xKey} stroke={C.axis} tick={{ fontSize: 11 }} />
+        <YAxis stroke={C.axis} tick={{ fontSize: 11 }} tickFormatter={formatAxisTick} width={45} />
         <Tooltip contentStyle={tooltipStyle} formatter={tooltipFormatter} />
-        <Legend />
+        <Legend formatter={legendFormatter} iconSize={10} />
         {Series(widget).map((s, i) => (
           <Bar
             key={s.dataKey}
@@ -101,16 +119,17 @@ function LineWidget({ widget, data }: { widget: WidgetSpec; data: Record<string,
     <ResponsiveContainer width="100%" height="100%">
       <LineChart data={data} margin={{ top: 10, right: 20, bottom: 10, left: 0 }}>
         <CartesianGrid strokeDasharray="3 3" stroke={C.grid} />
-        <XAxis dataKey={xKey} stroke={C.axis} />
-        <YAxis stroke={C.axis} />
+        <XAxis dataKey={xKey} stroke={C.axis} tick={{ fontSize: 11 }} />
+        <YAxis stroke={C.axis} tick={{ fontSize: 11 }} tickFormatter={formatAxisTick} width={45} />
         <Tooltip contentStyle={tooltipStyle} formatter={tooltipFormatter} />
-        <Legend />
+        <Legend formatter={legendFormatter} iconSize={10} />
         {Series(widget).map((s, i) => (
           <Line
             key={s.dataKey}
             type="monotone"
             dataKey={s.dataKey}
             stroke={SERIES[i % SERIES.length]}
+            strokeWidth={2}
           />
         ))}
       </LineChart>
@@ -126,7 +145,7 @@ function PieWidget({ widget, data }: { widget: WidgetSpec; data: Record<string, 
     <ResponsiveContainer width="100%" height="100%">
       <PieChart>
         <Tooltip contentStyle={tooltipStyle} formatter={tooltipFormatter} />
-        <Legend />
+        <Legend formatter={legendFormatter} iconSize={10} />
         <Pie data={data} dataKey={valueKey} nameKey={nameKey} innerRadius={40} outerRadius={90} paddingAngle={2} stroke="none">
           {data.map((_, i) => (
             <Cell key={i} fill={SHADES[i % SHADES.length]} stroke="none" />
@@ -145,13 +164,13 @@ function TableWidget({ data }: { data: Record<string, unknown>[] }) {
         <thead className="sticky top-0 bg-surface-nested text-left">
           <tr>
             {columns.map((col) => (
-              <th key={col} className="px-3 py-2 font-semibold capitalize">{col}</th>
+              <th key={col} className="border-b-2 px-3 py-2 font-semibold capitalize" style={{ borderColor: "var(--dashboard-accent)" }}>{col}</th>
             ))}
           </tr>
         </thead>
         <tbody>
           {data.map((row, i) => (
-            <tr key={i}>
+            <tr key={i} className="odd:bg-surface-nested">
               {columns.map((col) => (
                 <td key={col} className="px-3 py-1.5">{formatValue(row[col])}</td>
               ))}
