@@ -69,4 +69,17 @@ Configuration lives in environment variables — see [`backend/.env.example`](./
 
 ## Status
 
-Phase 1 MVP (MySQL + Dockerized foundation) is complete with the self-healing LangGraph agent and a persistent, draggable Recharts dashboard. See the [agent architecture spec](./docs/AGENT_ARCHITECTURE.md) for design details.
+Phase 1 MVP (MySQL + Dockerized foundation) is complete: the self-healing LangGraph agent, a persistent draggable Recharts dashboard, a widget edit toolbox, and a light/dark themed UI.
+
+### Current capabilities
+
+- **Natural-language dashboarding** — describe a chart in the sidebar; the agent writes read-only SQL, runs it, and adds a rendered widget to the canvas.
+- **Persistent canvas-as-state** — widgets, their data, and their positions are stored in the app DB and survive refreshes.
+- **Draggable / resizable grid** — arrange widgets with `react-grid-layout`.
+- **Slash commands** — `/edit`, `/remove`, `/rename`, `/refresh`, and `/theme` act on the canvas without needing the LLM.
+- **Widget edit toolbox** — `/edit` opens a drawer to change chart type, title, X-axis, series, or SQL.
+- **Dashboard accent themes** — `/theme` picks a shadcn-style accent that cohesively colors every chart (including stat values and pie slices) on the dashboard; no per-widget color picking.
+- **Light / dark theme** — semantic design tokens (Tailwind `@theme`) power both modes, with a manual toggle that overrides your OS preference.
+- **Encrypted connections** — target-DB passwords are AES-256 encrypted at rest and never returned by any API.
+
+See the [agent architecture spec](./docs/AGENT_ARCHITECTURE.md) for design details.

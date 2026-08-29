@@ -58,7 +58,7 @@ export function DashboardCanvas({
     >
       {widgets.map((widget) => (
         <div key={widget.id} className="relative h-full">
-          <div className="drag-handle absolute left-0 right-0 top-0 z-10 h-2 cursor-move rounded-t-xl" />
+          <div className="drag-handle absolute left-0 right-0 top-0 z-10 h-2 cursor-move rounded-t-lg" />
           <WidgetRenderer widget={widget} data={widget.data ?? []} />
         </div>
       ))}
