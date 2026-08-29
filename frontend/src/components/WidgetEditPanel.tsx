@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useAppState } from "../context/AppState";
 import { DASHBOARD_ACCENTS, getAccent } from "../theme/dashboardAccents";
 import type { WidgetType, WidgetSpec } from "../types/widget";
+import { ConnectionForm } from "./ConnectionForm";
 
 const WIDGET_TYPES: WidgetType[] = ["bar", "line", "pie", "table", "stat"];
 
@@ -22,6 +23,12 @@ export function WidgetEditPanel() {
   if (drawer === null) return null;
 
   const isWidgetMode = drawer.mode === "widget";
+  const isThemeMode = drawer.mode === "theme";
+  const title = isWidgetMode
+    ? "Edit widget"
+    : isThemeMode
+      ? "Dashboard theme"
+      : "Add database";
 
   return (
     <>
@@ -30,11 +37,9 @@ export function WidgetEditPanel() {
         onClick={closeDrawer}
         aria-hidden="true"
       />
-      <aside className="fixed right-0 top-0 z-50 h-full w-96 overflow-y-auto border-l border-border bg-surface-raised p-5 shadow-2xl">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-text-primary">
-            {isWidgetMode ? "Edit widget" : "Dashboard theme"}
-          </h2>
+      <aside className="fixed right-0 top-0 z-50 h-full w-80 overflow-y-auto border-l border-border bg-surface-raised p-4 shadow-2xl">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="text-base font-bold text-text-primary">{title}</h2>
           <button
             type="button"
             onClick={closeDrawer}
@@ -51,8 +56,10 @@ export function WidgetEditPanel() {
             onSave={updateWidget}
             onClose={closeDrawer}
           />
-        ) : (
+        ) : isThemeMode ? (
           <ThemeForm theme={theme} setTheme={setTheme} />
+        ) : (
+          <ConnectionForm />
         )}
       </aside>
     </>
@@ -108,10 +115,10 @@ function WidgetForm({
   };
 
   const inputCls =
-    "w-full rounded-lg border border-border bg-surface-nested px-3 py-2 text-sm text-text-primary outline-none focus:border-border-strong";
+    "w-full rounded-lg border border-border bg-surface-nested px-2.5 py-1.5 text-[13px] text-text-primary outline-none focus:border-border-strong";
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <div>
         <label className="mb-1 block text-xs text-text-muted">Title</label>
         <input
@@ -129,7 +136,7 @@ function WidgetForm({
               key={t}
               type="button"
               onClick={() => setType(t)}
-              className={`rounded-lg px-3 py-1.5 text-sm capitalize transition ${
+              className={`rounded-lg px-2.5 py-1 text-[13px] capitalize transition ${
                 type === t
                   ? "bg-accent text-accent-contrast"
                   : "bg-surface-nested text-text-muted hover:bg-surface-hover"
@@ -195,14 +202,14 @@ function WidgetForm({
         <button
           type="button"
           onClick={save}
-          className="flex-1 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-contrast hover:bg-accent-hover"
+          className="flex-1 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-accent-contrast hover:bg-accent-hover"
         >
           Save
         </button>
         <button
           type="button"
           onClick={onClose}
-          className="rounded-lg border border-border px-3 py-2 text-sm text-text-muted hover:bg-surface-hover"
+          className="rounded-lg border border-border px-3 py-1.5 text-[13px] text-text-muted hover:bg-surface-hover"
         >
           Cancel
         </button>
@@ -221,11 +228,11 @@ function ThemeForm({
   const current = getAccent(theme);
   return (
     <div>
-      <p className="mb-3 text-sm text-text-muted">
+      <p className="mb-3 text-[13px] text-text-muted">
         Pick an accent. All charts on this dashboard follow it — no per-widget
         color picking.
       </p>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-2">
         {DASHBOARD_ACCENTS.map((acc) => {
           const selected = acc.id === current.id;
           return (
@@ -233,14 +240,14 @@ function ThemeForm({
               key={acc.id}
               type="button"
               onClick={() => setTheme(acc.id)}
-              className={`flex items-center gap-2 rounded-lg border p-2 text-sm ${
+              className={`flex items-center gap-2 rounded-lg border p-1.5 text-[13px] ${
                 selected
                   ? "border-border-strong bg-surface-nested"
                   : "border-border hover:bg-surface-hover"
               }`}
             >
               <span
-                className="h-5 w-5 shrink-0 rounded-full"
+                className="h-4 w-4 shrink-0 rounded-full"
                 style={accentStyle(acc.accent)}
               />
               <span className="truncate text-text-primary">{acc.label}</span>

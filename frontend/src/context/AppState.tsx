@@ -1,6 +1,14 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import * as api from "../api/client";
-import { DEFAULT_DASHBOARD_ID } from "../types/dashboard";
+import type { Dashboard } from "../types/dashboard";
 import type { Connection, NewConnectionInput } from "../types/connection";
 import type { WidgetSpec } from "../types/widget";
 import { DEFAULT_ACCENT_ID } from "../theme/dashboardAccents";
@@ -13,18 +21,27 @@ export interface ChatMessage {
 export type DrawerState =
   | { mode: "widget"; widgetId: string }
   | { mode: "theme" }
+  | { mode: "connect" }
   | null;
 
 interface AppStateValue {
   connections: Connection[];
+  dashboards: Dashboard[];
+  activeDashboardId: number | null;
+  activeDashboard: Dashboard | undefined;
   activeConnectionId: number | null;
-  setActiveConnectionId: (id: number) => void;
+  selectDashboard: (id: number) => void;
+  createDashboard: (name?: string) => Promise<void>;
+  renameDashboard: (name: string) => void;
+  deleteDashboard: (id: number) => void;
+  setDashboardConnection: (connectionId: number) => void;
   widgets: WidgetSpec[];
   theme: string;
   setTheme: (themeId: string) => void;
   drawer: DrawerState;
   openWidgetEdit: (widgetId: string) => void;
   openThemeEdit: () => void;
+  openConnect: () => void;
   closeDrawer: () => void;
   messages: ChatMessage[];
   busy: boolean;
@@ -45,7 +62,8 @@ const AppStateContext = createContext<AppStateValue | null>(null);
 
 export function AppStateProvider({ children }: { children: ReactNode }) {
   const [connections, setConnections] = useState<Connection[]>([]);
-  const [activeConnectionId, setActiveConnectionId] = useState<number | null>(null);
+  const [dashboards, setDashboards] = useState<Dashboard[]>([]);
+  const [activeDashboardId, setActiveDashboardId] = useState<number | null>(null);
   const [widgets, setWidgets] = useState<WidgetSpec[]>([]);
   const [theme, setThemeState] = useState<string>(DEFAULT_ACCENT_ID);
   const [drawer, setDrawer] = useState<DrawerState>(null);
@@ -56,42 +74,66 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    api
-      .listConnections()
-      .then((list) => {
+    (async () => {
+      try {
+        const [conns, boards] = await Promise.all([
+          api.listConnections(),
+          api.listDashboards(),
+        ]);
         if (cancelled) return;
-        setConnections(list);
-        if (list.length) {
-          setActiveConnectionId((current) => current ?? list[0].id);
+        setConnections(conns);
+        let boardsArr = boards;
+        let selected = boardsArr.find((d) => d.id === 1) ?? boardsArr[0];
+        if (!selected) {
+          selected = await api.createDashboard({ name: "Main Dashboard" });
+          boardsArr = [selected];
         }
-      })
-      .catch((err) => setError(String(err)));
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
-    let cancelled = false;
-    api
-      .getDashboard(DEFAULT_DASHBOARD_ID)
-      .then((dashboard) => {
         if (cancelled) return;
-        setWidgets(dashboard.widgets);
-        setThemeState(dashboard.theme);
-      })
-      .catch((err) => setError(String(err)));
+        setDashboards(boardsArr);
+        setActiveDashboardId(selected.id);
+        setWidgets(selected.widgets);
+        setThemeState(selected.theme);
+      } catch (err) {
+        if (!cancelled) setError(String(err));
+      }
+    })();
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const persistWidgets = useCallback((next: WidgetSpec[]) => {
-    setWidgets(next);
-    api
-      .saveDashboard(DEFAULT_DASHBOARD_ID, { widgets: next })
-      .catch((err) => setError(String(err)));
+  const patchDashboardEntry = useCallback((id: number, patch: Partial<Dashboard>) => {
+    setDashboards((prev) =>
+      prev.map((d) => (d.id === id ? { ...d, ...patch } : d)),
+    );
   }, []);
+
+  const activeDashboard = useMemo(
+    () => dashboards.find((d) => d.id === activeDashboardId),
+    [dashboards, activeDashboardId],
+  );
+
+  const activeConnectionId = useMemo(
+    () => activeDashboard?.connection_id ?? null,
+    [activeDashboard],
+  );
+
+  const persistWidgets = useCallback(
+    (next: WidgetSpec[]) => {
+      setWidgets(next);
+      if (activeDashboardId === null) return;
+      api
+        .saveDashboard(activeDashboardId, { widgets: next })
+        .then((updated) =>
+          patchDashboardEntry(activeDashboardId, {
+            widgets: next,
+            updated_at: updated.updated_at,
+          }),
+        )
+        .catch((err) => setError(String(err)));
+    },
+    [activeDashboardId, patchDashboardEntry],
+  );
 
   const updateWidget = useCallback(
     (id: string, patch: Partial<WidgetSpec>) => {
@@ -102,12 +144,22 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [persistWidgets, widgets],
   );
 
-  const setTheme = useCallback((themeId: string) => {
-    setThemeState(themeId);
-    api
-      .saveDashboard(DEFAULT_DASHBOARD_ID, { theme: themeId })
-      .catch((err) => setError(String(err)));
-  }, []);
+  const setTheme = useCallback(
+    (themeId: string) => {
+      setThemeState(themeId);
+      if (activeDashboardId === null) return;
+      api
+        .saveDashboard(activeDashboardId, { theme: themeId })
+        .then((updated) =>
+          patchDashboardEntry(activeDashboardId, {
+            theme: themeId,
+            updated_at: updated.updated_at,
+          }),
+        )
+        .catch((err) => setError(String(err)));
+    },
+    [activeDashboardId, patchDashboardEntry],
+  );
 
   const openWidgetEdit = useCallback((widgetId: string) => {
     setDrawer({ mode: "widget", widgetId });
@@ -115,6 +167,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const openThemeEdit = useCallback(() => {
     setDrawer({ mode: "theme" });
+  }, []);
+
+  const openConnect = useCallback(() => {
+    setDrawer({ mode: "connect" });
   }, []);
 
   const closeDrawer = useCallback(() => {
@@ -130,14 +186,25 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const sendMessage = useCallback(
     async (text: string) => {
-      if (!text.trim() || busy) return;
+      if (!text.trim() || busy || activeDashboardId === null) return;
+      if (activeConnectionId === null) {
+        setMessages((prev) => [
+          ...prev,
+          {
+            role: "assistant",
+            content:
+              "This dashboard has no database yet. Use /connect to add one, then /use-db to assign it.",
+          },
+        ]);
+        return;
+      }
       const trimmed = text.trim();
       setMessages((prev) => [...prev, { role: "user", content: trimmed }]);
       setBusy(true);
       setError(null);
       try {
         const reply = await api.runAgentChat({
-          connection_id: activeConnectionId ?? 0,
+          dashboard_id: activeDashboardId,
           input: trimmed,
           current_widgets: widgets,
         });
@@ -158,7 +225,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         setBusy(false);
       }
     },
-    [activeConnectionId, busy, persistWidgets, widgets],
+    [activeDashboardId, activeConnectionId, busy, persistWidgets, widgets],
   );
 
   const addConnection = useCallback(
@@ -168,7 +235,6 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       try {
         const created = await api.createConnection(input);
         setConnections((prev) => [...prev, created]);
-        setActiveConnectionId(created.id);
         return created;
       } finally {
         setConnBusy(false);
@@ -210,8 +276,89 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [updateWidget],
   );
 
+  const selectDashboard = useCallback(
+    (id: number) => {
+      const board = dashboards.find((d) => d.id === id);
+      if (!board) return;
+      setActiveDashboardId(id);
+      setWidgets(board.widgets);
+      setThemeState(board.theme);
+    },
+    [dashboards],
+  );
+
+  const createDashboard = useCallback(async (name?: string) => {
+    try {
+      const created = await api.createDashboard({ name: name || "Untitled" });
+      setDashboards((prev) => [...prev, created]);
+      setActiveDashboardId(created.id);
+      setWidgets(created.widgets);
+      setThemeState(created.theme);
+    } catch (err) {
+      setError(String(err));
+    }
+  }, []);
+
+  const renameDashboard = useCallback(
+    (name: string) => {
+      const clean = name.trim();
+      if (!clean || activeDashboardId === null) return;
+      api
+        .saveDashboard(activeDashboardId, { name: clean })
+        .then((updated) =>
+          patchDashboardEntry(activeDashboardId, {
+            name: clean,
+            updated_at: updated.updated_at,
+          }),
+        )
+        .catch((err) => setError(String(err)));
+    },
+    [activeDashboardId, patchDashboardEntry],
+  );
+
+  const deleteDashboard = useCallback(
+    (id: number) => {
+      if (dashboards.length <= 1) {
+        setError("Cannot delete the last dashboard.");
+        return;
+      }
+      api
+        .deleteDashboard(id)
+        .then(() => {
+          const remaining = dashboards.filter((d) => d.id !== id);
+          setDashboards(remaining);
+          if (activeDashboardId === id) {
+            const next = remaining[0];
+            setActiveDashboardId(next.id);
+            setWidgets(next.widgets);
+            setThemeState(next.theme);
+          }
+        })
+        .catch((err) => setError(String(err)));
+    },
+    [activeDashboardId, dashboards],
+  );
+
+  const setDashboardConnection = useCallback(
+    (connectionId: number) => {
+      if (activeDashboardId === null) return;
+      api
+        .saveDashboard(activeDashboardId, { connection_id: connectionId })
+        .then((updated) =>
+          patchDashboardEntry(activeDashboardId, {
+            connection_id: connectionId,
+            updated_at: updated.updated_at,
+          }),
+        )
+        .catch((err) => setError(String(err)));
+    },
+    [activeDashboardId, patchDashboardEntry],
+  );
+
   const refreshDashboard = useCallback(async (): Promise<string> => {
-    if (activeConnectionId === null) return "No database selected to refresh.";
+    if (activeConnectionId === null) {
+      return "No database selected to refresh.";
+    }
     setBusy(true);
     setError(null);
     const updated: WidgetSpec[] = [];
@@ -245,14 +392,22 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const value = useMemo<AppStateValue>(
     () => ({
       connections,
+      dashboards,
+      activeDashboardId,
+      activeDashboard,
       activeConnectionId,
-      setActiveConnectionId,
+      selectDashboard,
+      createDashboard,
+      renameDashboard,
+      deleteDashboard,
+      setDashboardConnection,
       widgets,
       theme,
       setTheme,
       drawer,
       openWidgetEdit,
       openThemeEdit,
+      openConnect,
       closeDrawer,
       messages,
       busy,
@@ -268,7 +423,39 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       refreshDashboard,
       pushAssistant,
     }),
-    [connections, activeConnectionId, widgets, theme, setTheme, drawer, openWidgetEdit, openThemeEdit, closeDrawer, messages, busy, connBusy, error, sendMessage, addConnection, testConnection, onLayoutChange, updateWidget, removeWidget, renameWidget, refreshDashboard, pushAssistant],
+    [
+      connections,
+      dashboards,
+      activeDashboardId,
+      activeDashboard,
+      activeConnectionId,
+      selectDashboard,
+      createDashboard,
+      renameDashboard,
+      deleteDashboard,
+      setDashboardConnection,
+      widgets,
+      theme,
+      setTheme,
+      drawer,
+      openWidgetEdit,
+      openThemeEdit,
+      openConnect,
+      closeDrawer,
+      messages,
+      busy,
+      connBusy,
+      error,
+      sendMessage,
+      addConnection,
+      testConnection,
+      onLayoutChange,
+      updateWidget,
+      removeWidget,
+      renameWidget,
+      refreshDashboard,
+      pushAssistant,
+    ],
   );
 
   return <AppStateContext.Provider value={value}>{children}</AppStateContext.Provider>;

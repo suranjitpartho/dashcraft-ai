@@ -2,39 +2,69 @@ export interface SlashCommand {
   name: string;
   description: string;
   needsWidget: boolean;
-  needsTitle: boolean;
+  needsConnection: boolean;
+  needsTarget: boolean;
 }
+
+// needsTarget groups commands that await a typed value (a dashboard name) and
+// are handled as a free-text prompt rather than a list pick.
 
 export const SLASH_COMMANDS: SlashCommand[] = [
   {
     name: "edit",
-    description: "Open the editor to change a widget",
+    description: "Edit widget",
     needsWidget: true,
-    needsTitle: false,
+    needsConnection: false,
+    needsTarget: false,
   },
   {
     name: "remove",
-    description: "Remove a widget from the dashboard",
+    description: "Remove widget",
     needsWidget: true,
-    needsTitle: false,
+    needsConnection: false,
+    needsTarget: false,
   },
   {
     name: "refresh",
-    description: "Re-query all widgets to update their data",
+    description: "Refresh data",
     needsWidget: false,
-    needsTitle: false,
+    needsConnection: false,
+    needsTarget: false,
   },
   {
     name: "rename",
-    description: "Rename a widget's title",
-    needsWidget: true,
-    needsTitle: true,
+    description: "Rename dashboard",
+    needsWidget: false,
+    needsConnection: false,
+    needsTarget: true,
   },
   {
     name: "theme",
-    description: "Change this dashboard's accent theme",
+    description: "Change accent theme",
     needsWidget: false,
-    needsTitle: false,
+    needsConnection: false,
+    needsTarget: false,
+  },
+  {
+    name: "connect",
+    description: "Add database",
+    needsWidget: false,
+    needsConnection: false,
+    needsTarget: false,
+  },
+  {
+    name: "use-db",
+    description: "Set dashboard database",
+    needsWidget: false,
+    needsConnection: true,
+    needsTarget: false,
+  },
+  {
+    name: "new",
+    description: "Create dashboard",
+    needsWidget: false,
+    needsConnection: false,
+    needsTarget: true,
   },
 ];
 

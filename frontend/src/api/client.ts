@@ -66,12 +66,33 @@ export function getDashboard(id: number): Promise<Dashboard> {
   return request<Dashboard>(`/dashboards/${id}`);
 }
 
+export function listDashboards(): Promise<Dashboard[]> {
+  return request<Dashboard[]>("/dashboards");
+}
+
+export function createDashboard(payload: {
+  name?: string;
+  connection_id?: number | null;
+}): Promise<Dashboard> {
+  return request<Dashboard>("/dashboards", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteDashboard(id: number): Promise<Dashboard> {
+  return request<Dashboard>(`/dashboards/${id}`, {
+    method: "DELETE",
+  });
+}
+
 export function saveDashboard(
   id: number,
   payload: {
     name?: string;
     theme?: string;
     widgets?: WidgetSpec[];
+    connection_id?: number | null;
   },
 ): Promise<Dashboard> {
   return request<Dashboard>(`/dashboards/${id}`, {
