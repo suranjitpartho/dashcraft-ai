@@ -33,6 +33,12 @@ async def lifespan(app: FastAPI):
                     "ADD COLUMN IF NOT EXISTS connection_id INTEGER"
                 )
             )
+            conn.execute(
+                sa_text(
+                    "ALTER TABLE connections "
+                    "ADD COLUMN IF NOT EXISTS data_dictionary JSON"
+                )
+            )
     SQLModel.metadata.create_all(engine)
     yield
 
