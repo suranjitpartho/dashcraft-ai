@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useAppState } from "../context/AppState";
 import { DASHBOARD_ACCENTS, getAccent } from "../theme/dashboardAccents";
 import type { WidgetType, WidgetSpec } from "../types/widget";
-import { ConnectionForm } from "./ConnectionForm";
 
 const WIDGET_TYPES: WidgetType[] = ["bar", "line", "pie", "table", "stat"];
 
@@ -23,12 +22,7 @@ export function WidgetEditPanel() {
   if (drawer === null) return null;
 
   const isWidgetMode = drawer.mode === "widget";
-  const isThemeMode = drawer.mode === "theme";
-  const title = isWidgetMode
-    ? "Edit widget"
-    : isThemeMode
-      ? "Dashboard theme"
-      : "Add database";
+  const title = isWidgetMode ? "Edit widget" : "Dashboard theme";
 
   return (
     <>
@@ -56,10 +50,8 @@ export function WidgetEditPanel() {
             onSave={updateWidget}
             onClose={closeDrawer}
           />
-        ) : isThemeMode ? (
-          <ThemeForm theme={theme} setTheme={setTheme} />
         ) : (
-          <ConnectionForm />
+          <ThemeForm theme={theme} setTheme={setTheme} />
         )}
       </aside>
     </>

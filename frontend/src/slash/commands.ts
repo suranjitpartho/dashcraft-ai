@@ -4,6 +4,7 @@ export interface SlashCommand {
   needsWidget: boolean;
   needsConnection: boolean;
   needsTarget: boolean;
+  needsConnectionForNew?: boolean;
 }
 
 // needsTarget groups commands that await a typed value (a dashboard name) and
@@ -46,25 +47,12 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     needsTarget: false,
   },
   {
-    name: "connect",
-    description: "Add database",
-    needsWidget: false,
-    needsConnection: false,
-    needsTarget: false,
-  },
-  {
-    name: "use-db",
-    description: "Set dashboard database",
-    needsWidget: false,
-    needsConnection: true,
-    needsTarget: false,
-  },
-  {
     name: "new",
     description: "Create dashboard",
     needsWidget: false,
     needsConnection: false,
     needsTarget: true,
+    needsConnectionForNew: true,
   },
 ];
 

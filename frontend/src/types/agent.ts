@@ -8,6 +8,5 @@ export interface AgentReply {
 export interface AgentTurnPayload {
   dashboard_id: number;
   input: string;
-  data_dictionary?: string;
   current_widgets?: import("./widget").WidgetSpec[];
 }

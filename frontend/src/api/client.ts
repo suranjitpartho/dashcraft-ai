@@ -1,5 +1,10 @@
 import type { AgentReply, AgentTurnPayload } from "../types/agent";
-import type { Connection, NewConnectionInput } from "../types/connection";
+import type {
+  Connection,
+  ConnectionSchema,
+  DataDictionary,
+  NewConnectionInput,
+} from "../types/connection";
 import type { Dashboard } from "../types/dashboard";
 import type { WidgetSpec } from "../types/widget";
 
@@ -39,6 +44,29 @@ export function testConnection(id: number): Promise<{ status: string }> {
   return request<{ status: string }>(`/connections/${id}/test`, {
     method: "POST",
   });
+}
+
+export function saveConnection(
+  id: number,
+  payload: { name?: string; data_dictionary?: DataDictionary | null },
+): Promise<Connection> {
+  return request<Connection>(`/connections/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function getConnectionSchema(id: number): Promise<ConnectionSchema> {
+  return request<ConnectionSchema>(`/connections/${id}/schema`);
+}
+
+export function getTablePreview(
+  id: number,
+  table: string,
+): Promise<{ rows: Record<string, unknown>[] }> {
+  return request<{ rows: Record<string, unknown>[] }>(
+    `/connections/${id}/preview?table=${encodeURIComponent(table)}`,
+  );
 }
 
 export function runQuery(

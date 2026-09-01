@@ -16,8 +16,9 @@
 
 /* Light theme (default) */
 :root {
-  --surface: #eef1f6;          /* page background          */
-  --surface-raised: #ffffff;   /* cards / sidebar / canvas  */
+  --surface: #d9e0ea;          /* chrome: header / sidebar     */
+  --canvas: #eef2f7;           /* workspace below chrome       */
+  --surface-raised: #ffffff;   /* cards / widgets / panels     */
   --surface-nested: #f4f6fb;   /* inputs, hovers, menus     */
   --surface-hover: #e9edf5;    /* interactive hover surface */
   --border: #d6dbe6;           /* default border            */
@@ -52,11 +53,12 @@
 /* Dark theme */
 .dark {
   --surface: #020617;
-  --surface-raised: #0f172a;
-  --surface-nested: #1e293b;
-  --surface-hover: #273449;
-  --border: #334155;
-  --border-strong: #64748b;
+  --canvas: #081020;
+  --surface-raised: #16233b;
+  --surface-nested: #1e2b42;
+  --surface-hover: #24334c;
+  --border: #1e293b;
+  --border-strong: #5a6a85;
 
   --text-primary: #e2e8f0;
   --text-muted: #94a3b8;
@@ -82,6 +84,7 @@
 
 @theme inline {
   --color-surface: var(--surface);
+  --color-canvas: var(--canvas);
   --color-surface-raised: var(--surface-raised);
   --color-surface-nested: var(--surface-nested);
   --color-surface-hover: var(--surface-hover);

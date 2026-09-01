@@ -21,6 +21,7 @@ type Step =
   | { kind: "pick-widget"; command: SlashCommand }
   | { kind: "pick-connection"; command: SlashCommand }
   | { kind: "enter-name"; command: SlashCommand }
+  | { kind: "pick-connection-for-new"; command: SlashCommand; name: string }
   | { kind: "busy" };
 
 const NAME_LABELS: Record<string, string> = {
@@ -47,10 +48,8 @@ export const SlashCommandMenu = forwardRef<
     refreshDashboard,
     openWidgetEdit,
     openThemeEdit,
-    openConnect,
     createDashboard,
     renameDashboard,
-    setDashboardConnection,
   } = useAppState();
   const [step, setStep] = useState<Step>({ kind: "pick-command" });
   const [value, setValue] = useState("");
@@ -138,27 +137,33 @@ export const SlashCommandMenu = forwardRef<
       case "theme":
         openThemeEdit();
         break;
-      case "connect":
-        openConnect();
-        break;
-      case "use-db":
-        if (target?.kind === "connection") {
-          setDashboardConnection(target.id);
-          onFeedback("Database set for this dashboard.");
-        }
-        break;
       case "new":
-        if (target?.kind === "name") {
-          await createDashboard(target.value);
-          onFeedback(`Created dashboard “${target.value}”.`);
-        }
+        // name + connection captured by pick-connection-for-new step
         break;
     }
     close();
   };
 
+  const pickConnectionForNew = async (connectionId: number) => {
+    if (step.kind !== "pick-connection-for-new") return;
+    setStep({ kind: "busy" });
+    await createDashboard(step.name, connectionId);
+    onFeedback(`Created dashboard “${step.name}”.`);
+    close();
+  };
+
   const submitName = () => {
     if (step.kind !== "enter-name") return;
+    if (step.command.needsConnectionForNew) {
+      if (connections.length === 0) {
+        onFeedback("No databases yet. Open the Data view to add one.");
+        close();
+        return;
+      }
+      setHighlight(0);
+      setStep({ kind: "pick-connection-for-new", command: step.command, name: value });
+      return;
+    }
     runCommand(step.command, { kind: "name", value });
   };
 
@@ -174,7 +179,8 @@ export const SlashCommandMenu = forwardRef<
     let count = 0;
     if (step.kind === "pick-command") count = matches.length;
     else if (step.kind === "pick-widget") count = widgets.length;
-    else if (step.kind === "pick-connection") count = connections.length;
+    else if (step.kind === "pick-connection" || step.kind === "pick-connection-for-new")
+      count = connections.length;
     if (count === 0) return;
 
     if (e.key === "ArrowDown") {
@@ -194,6 +200,9 @@ export const SlashCommandMenu = forwardRef<
       } else if (step.kind === "pick-connection") {
         const connection = connections[highlight];
         if (connection) pickConnection(step.command, connection.id);
+      } else if (step.kind === "pick-connection-for-new") {
+        const connection = connections[highlight];
+        if (connection) pickConnectionForNew(connection.id);
       }
     }
   };
@@ -275,6 +284,32 @@ export const SlashCommandMenu = forwardRef<
                 type="button"
                 onMouseEnter={() => setHighlight(i)}
                 onClick={() => pickConnection(step.command, c.id)}
+                className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[13px] ${
+                  i === highlight
+                    ? "bg-surface-hover text-text-primary"
+                    : "text-text-primary"
+                }`}
+              >
+                <span>{c.name}</span>
+                <span className="text-xs text-text-faint">{c.database_name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {step.kind === "pick-connection-for-new" && (
+        <div className="p-2">
+          <div className="px-2 pb-1 text-xs uppercase tracking-wide text-text-muted">
+            Choose a database for “{step.name}”
+          </div>
+          <div className="max-h-60 overflow-y-auto" ref={listRef}>
+            {connections.map((c, i) => (
+              <button
+                key={c.id}
+                type="button"
+                onMouseEnter={() => setHighlight(i)}
+                onClick={() => pickConnectionForNew(c.id)}
                 className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[13px] ${
                   i === highlight
                     ? "bg-surface-hover text-text-primary"
