@@ -5,7 +5,7 @@ import type {
   DataDictionary,
   NewConnectionInput,
 } from "../types/connection";
-import type { Dashboard } from "../types/dashboard";
+import type { Dashboard, PublicDashboard } from "../types/dashboard";
 import type { WidgetSpec } from "../types/widget";
 
 const API_BASE_URL =
@@ -127,4 +127,20 @@ export function saveDashboard(
     method: "PUT",
     body: JSON.stringify(payload),
   });
+}
+
+export function publishDashboard(id: number): Promise<{ id: number; slug: string }> {
+  return request<{ id: number; slug: string }>(`/dashboards/${id}/publish`, {
+    method: "POST",
+  });
+}
+
+export function unpublishDashboard(id: number): Promise<Dashboard> {
+  return request<Dashboard>(`/dashboards/${id}/unpublish`, {
+    method: "POST",
+  });
+}
+
+export function getPublishedDashboard(slug: string): Promise<PublicDashboard> {
+  return request<PublicDashboard>(`/public/${encodeURIComponent(slug)}`);
 }
