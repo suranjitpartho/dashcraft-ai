@@ -28,6 +28,10 @@ class Dashboard(SQLModel, table=True):
         default_factory=list,
         sa_column=Column(JSON),
     )
+    # Public share slug; set only when the dashboard is published. Unique.
+    slug: str | None = Field(default=None, index=True, unique=True)
+    # Whether this dashboard is reachable via a public read-only /public/{slug}.
+    is_published: bool = Field(default=False)
     updated_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc)
     )
