@@ -43,6 +43,8 @@ interface AppStateValue {
   createDashboard: (name: string, connectionId: number) => Promise<void>;
   renameDashboard: (name: string) => void;
   deleteDashboard: (id: number) => void;
+  publishActive: () => Promise<string | null>;
+  unpublishActive: () => Promise<void>;
   widgets: WidgetSpec[];
   theme: string;
   setTheme: (themeId: string) => void;
@@ -357,6 +359,32 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [activeDashboardId, dashboards],
   );
 
+  const publishActive = useCallback(async (): Promise<string | null> => {
+    if (activeDashboardId === null) return null;
+    try {
+      const { slug } = await api.publishDashboard(activeDashboardId);
+      patchDashboardEntry(activeDashboardId, { slug, is_published: true });
+      const base = (
+        import.meta.env.VITE_PUBLIC_BASE_URL ??
+        window.location.origin
+      ).toString().replace(/\/$/, "");
+      return `${base}/p/${slug}`;
+    } catch (err) {
+      setError(String(err));
+      return null;
+    }
+  }, [activeDashboardId, patchDashboardEntry]);
+
+  const unpublishActive = useCallback(async (): Promise<void> => {
+    if (activeDashboardId === null) return;
+    try {
+      await api.unpublishDashboard(activeDashboardId);
+      patchDashboardEntry(activeDashboardId, { slug: null, is_published: false });
+    } catch (err) {
+      setError(String(err));
+    }
+  }, [activeDashboardId, patchDashboardEntry]);
+
   const saveConnection = useCallback(
     async (id: number, data_dictionary: DataDictionary | null) => {
       setConnBusy(true);
@@ -424,6 +452,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       createDashboard,
       renameDashboard,
       deleteDashboard,
+      publishActive,
+      unpublishActive,
       widgets,
       theme,
       setTheme,
@@ -460,6 +490,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       createDashboard,
       renameDashboard,
       deleteDashboard,
+      publishActive,
+      unpublishActive,
       widgets,
       theme,
       setTheme,

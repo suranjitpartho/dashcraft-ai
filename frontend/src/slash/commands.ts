@@ -54,6 +54,20 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     needsTarget: true,
     needsConnectionForNew: true,
   },
+  {
+    name: "publish",
+    description: "Publish dashboard",
+    needsWidget: false,
+    needsConnection: false,
+    needsTarget: false,
+  },
+  {
+    name: "unpublish",
+    description: "Unpublish dashboard",
+    needsWidget: false,
+    needsConnection: false,
+    needsTarget: false,
+  },
 ];
 
 export function findCommand(input: string): SlashCommand | undefined {

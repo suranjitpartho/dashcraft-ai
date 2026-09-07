@@ -50,6 +50,8 @@ export const SlashCommandMenu = forwardRef<
     openThemeEdit,
     createDashboard,
     renameDashboard,
+    publishActive,
+    unpublishActive,
   } = useAppState();
   const [step, setStep] = useState<Step>({ kind: "pick-command" });
   const [value, setValue] = useState("");
@@ -139,6 +141,19 @@ export const SlashCommandMenu = forwardRef<
         break;
       case "new":
         // name + connection captured by pick-connection-for-new step
+        break;
+      case "publish": {
+        const url = await publishActive();
+        if (url) {
+          onFeedback(`Published. Share this link: ${url}`);
+        } else {
+          onFeedback("Could not publish the dashboard.");
+        }
+        break;
+      }
+      case "unpublish":
+        await unpublishActive();
+        onFeedback("Dashboard unpublished.");
         break;
     }
     close();
