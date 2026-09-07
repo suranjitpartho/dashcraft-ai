@@ -34,12 +34,59 @@ const SERIES = [
   "var(--chart-series-5)",
 ];
 
-const tooltipStyle = {
-  background: C.tooltipBg,
-  border: "1px solid",
-  borderColor: C.tooltipBorder,
-  borderRadius: 8,
-};
+interface TooltipEntry {
+  name?: string;
+  value?: unknown;
+  color?: string;
+  dataKey?: string | number;
+}
+
+function ChartTooltip({
+  active,
+  payload,
+  label,
+}: {
+  active?: boolean;
+  payload?: TooltipEntry[];
+  label?: unknown;
+}) {
+  if (!active || !payload || payload.length === 0) return null;
+
+  return (
+    <div
+      className="rounded-lg border px-3 py-2"
+      style={{
+        background: C.tooltipBg,
+        borderColor: C.tooltipBorder,
+        borderRadius: 8,
+        boxShadow: "0 8px 24px rgba(0, 0, 0, 0.14)",
+      }}
+    >
+      {label != null && String(label).length > 0 && (
+        <div className="mb-1.5 border-b pb-1 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+          {String(label)}
+        </div>
+      )}
+      {payload.map((entry, i) => (
+        <div
+          key={i}
+          className="flex items-center justify-between gap-6 py-0.5"
+        >
+          <span className="flex items-center gap-1.5 text-text-muted">
+            <span
+              className="h-2 w-2 shrink-0 rounded-full"
+              style={{ background: entry.color ?? "var(--border-strong)" }}
+            />
+            <span className="text-xs">{String(entry.name ?? "")}</span>
+          </span>
+          <span className="text-xs font-medium tabular-nums text-text-primary">
+            {formatValue(entry.value)}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function formatValue(value: unknown): string {
   if (typeof value === "number" && !Number.isInteger(value)) {
@@ -47,8 +94,6 @@ function formatValue(value: unknown): string {
   }
   return String(value ?? "");
 }
-
-const tooltipFormatter = (value: unknown) => formatValue(value);
 
 function formatAxisTick(value: unknown): string {
   const n = Number(value);
@@ -98,7 +143,10 @@ function BarWidget({ widget, data }: { widget: WidgetSpec; data: Record<string, 
         <CartesianGrid strokeDasharray="3 3" stroke={C.grid} />
         <XAxis dataKey={xKey} stroke={C.axis} tick={{ fontSize: 11 }} />
         <YAxis stroke={C.axis} tick={{ fontSize: 11 }} tickFormatter={formatAxisTick} width={45} />
-        <Tooltip contentStyle={tooltipStyle} formatter={tooltipFormatter} />
+        <Tooltip
+          content={<ChartTooltip />}
+          cursor={{ fill: "var(--chart-shade-4)", fillOpacity: 0.08 }}
+        />
         <Legend formatter={legendFormatter} iconSize={10} />
         {Series(widget).map((s, i) => (
           <Bar
@@ -121,7 +169,7 @@ function LineWidget({ widget, data }: { widget: WidgetSpec; data: Record<string,
         <CartesianGrid strokeDasharray="3 3" stroke={C.grid} />
         <XAxis dataKey={xKey} stroke={C.axis} tick={{ fontSize: 11 }} />
         <YAxis stroke={C.axis} tick={{ fontSize: 11 }} tickFormatter={formatAxisTick} width={45} />
-        <Tooltip contentStyle={tooltipStyle} formatter={tooltipFormatter} />
+        <Tooltip content={<ChartTooltip />} />
         <Legend formatter={legendFormatter} iconSize={10} />
         {Series(widget).map((s, i) => (
           <Line
@@ -144,7 +192,7 @@ function PieWidget({ widget, data }: { widget: WidgetSpec; data: Record<string, 
   return (
     <ResponsiveContainer width="100%" height="100%">
       <PieChart>
-        <Tooltip contentStyle={tooltipStyle} formatter={tooltipFormatter} />
+        <Tooltip content={<ChartTooltip />} />
         <Legend formatter={legendFormatter} iconSize={10} />
         <Pie data={data} dataKey={valueKey} nameKey={nameKey} innerRadius={40} outerRadius={90} paddingAngle={2} stroke="none">
           {data.map((_, i) => (
