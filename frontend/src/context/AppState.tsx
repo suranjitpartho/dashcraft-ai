@@ -9,7 +9,11 @@ import {
 } from "react";
 import * as api from "../api/client";
 import type { Dashboard } from "../types/dashboard";
-import type { Connection, NewConnectionInput } from "../types/connection";
+import type {
+  Connection,
+  DataDictionary,
+  NewConnectionInput,
+} from "../types/connection";
 import type { WidgetSpec } from "../types/widget";
 import { DEFAULT_ACCENT_ID } from "../theme/dashboardAccents";
 
@@ -21,27 +25,32 @@ export interface ChatMessage {
 export type DrawerState =
   | { mode: "widget"; widgetId: string }
   | { mode: "theme" }
-  | { mode: "connect" }
   | null;
 
+export type View = "canvas" | "data";
+
 interface AppStateValue {
+  view: View;
+  setView: (view: View) => void;
   connections: Connection[];
   dashboards: Dashboard[];
   activeDashboardId: number | null;
   activeDashboard: Dashboard | undefined;
   activeConnectionId: number | null;
   selectDashboard: (id: number) => void;
-  createDashboard: (name?: string) => Promise<void>;
+  dataConnectionId: number | null;
+  selectDataConnection: (id: number) => void;
+  createDashboard: (name: string, connectionId: number) => Promise<void>;
   renameDashboard: (name: string) => void;
   deleteDashboard: (id: number) => void;
-  setDashboardConnection: (connectionId: number) => void;
+  publishActive: () => Promise<string | null>;
+  unpublishActive: () => Promise<void>;
   widgets: WidgetSpec[];
   theme: string;
   setTheme: (themeId: string) => void;
   drawer: DrawerState;
   openWidgetEdit: (widgetId: string) => void;
   openThemeEdit: () => void;
-  openConnect: () => void;
   closeDrawer: () => void;
   messages: ChatMessage[];
   busy: boolean;
@@ -50,6 +59,7 @@ interface AppStateValue {
   sendMessage: (text: string) => Promise<void>;
   addConnection: (input: NewConnectionInput) => Promise<Connection>;
   testConnection: (id: number) => Promise<boolean>;
+  saveConnection: (id: number, data_dictionary: DataDictionary | null) => Promise<void>;
   onLayoutChange: (widgets: WidgetSpec[]) => void;
   updateWidget: (id: string, patch: Partial<WidgetSpec>) => void;
   removeWidget: (id: string) => void;
@@ -64,13 +74,17 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [connections, setConnections] = useState<Connection[]>([]);
   const [dashboards, setDashboards] = useState<Dashboard[]>([]);
   const [activeDashboardId, setActiveDashboardId] = useState<number | null>(null);
+  const [dataConnectionId, setDataConnectionId] = useState<number | null>(null);
   const [widgets, setWidgets] = useState<WidgetSpec[]>([]);
   const [theme, setThemeState] = useState<string>(DEFAULT_ACCENT_ID);
   const [drawer, setDrawer] = useState<DrawerState>(null);
+  const [view, setViewState] = useState<View>("canvas");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [busy, setBusy] = useState(false);
   const [connBusy, setConnBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const setView = useCallback((v: View) => setViewState(v), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -169,10 +183,6 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setDrawer({ mode: "theme" });
   }, []);
 
-  const openConnect = useCallback(() => {
-    setDrawer({ mode: "connect" });
-  }, []);
-
   const closeDrawer = useCallback(() => {
     setDrawer(null);
   }, []);
@@ -193,7 +203,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           {
             role: "assistant",
             content:
-              "This dashboard has no database yet. Use /connect to add one, then /use-db to assign it.",
+              "This dashboard has no database. Create a new dashboard and choose a database connection.",
           },
         ]);
         return;
@@ -287,17 +297,27 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [dashboards],
   );
 
-  const createDashboard = useCallback(async (name?: string) => {
-    try {
-      const created = await api.createDashboard({ name: name || "Untitled" });
-      setDashboards((prev) => [...prev, created]);
-      setActiveDashboardId(created.id);
-      setWidgets(created.widgets);
-      setThemeState(created.theme);
-    } catch (err) {
-      setError(String(err));
-    }
+  const selectDataConnection = useCallback((id: number) => {
+    setDataConnectionId(id);
   }, []);
+
+  const createDashboard = useCallback(
+    async (name: string, connectionId: number) => {
+      try {
+        const created = await api.createDashboard({
+          name: name || "Untitled",
+          connection_id: connectionId,
+        });
+        setDashboards((prev) => [...prev, created]);
+        setActiveDashboardId(created.id);
+        setWidgets(created.widgets);
+        setThemeState(created.theme);
+      } catch (err) {
+        setError(String(err));
+      }
+    },
+    [],
+  );
 
   const renameDashboard = useCallback(
     (name: string) => {
@@ -339,20 +359,48 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [activeDashboardId, dashboards],
   );
 
-  const setDashboardConnection = useCallback(
-    (connectionId: number) => {
-      if (activeDashboardId === null) return;
-      api
-        .saveDashboard(activeDashboardId, { connection_id: connectionId })
-        .then((updated) =>
-          patchDashboardEntry(activeDashboardId, {
-            connection_id: connectionId,
-            updated_at: updated.updated_at,
-          }),
-        )
-        .catch((err) => setError(String(err)));
+  const publishActive = useCallback(async (): Promise<string | null> => {
+    if (activeDashboardId === null) return null;
+    try {
+      const { slug } = await api.publishDashboard(activeDashboardId);
+      patchDashboardEntry(activeDashboardId, { slug, is_published: true });
+      const base = (
+        import.meta.env.VITE_PUBLIC_BASE_URL ??
+        window.location.origin
+      ).toString().replace(/\/$/, "");
+      return `${base}/p/${slug}`;
+    } catch (err) {
+      setError(String(err));
+      return null;
+    }
+  }, [activeDashboardId, patchDashboardEntry]);
+
+  const unpublishActive = useCallback(async (): Promise<void> => {
+    if (activeDashboardId === null) return;
+    try {
+      await api.unpublishDashboard(activeDashboardId);
+      patchDashboardEntry(activeDashboardId, { slug: null, is_published: false });
+    } catch (err) {
+      setError(String(err));
+    }
+  }, [activeDashboardId, patchDashboardEntry]);
+
+  const saveConnection = useCallback(
+    async (id: number, data_dictionary: DataDictionary | null) => {
+      setConnBusy(true);
+      setError(null);
+      try {
+        const updated = await api.saveConnection(id, { data_dictionary });
+        setConnections((prev) =>
+          prev.map((c) => (c.id === id ? updated : c)),
+        );
+      } catch (err) {
+        setError(String(err));
+      } finally {
+        setConnBusy(false);
+      }
     },
-    [activeDashboardId, patchDashboardEntry],
+    [],
   );
 
   const refreshDashboard = useCallback(async (): Promise<string> => {
@@ -391,23 +439,27 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<AppStateValue>(
     () => ({
+      view,
+      setView,
       connections,
       dashboards,
       activeDashboardId,
       activeDashboard,
       activeConnectionId,
       selectDashboard,
+      dataConnectionId,
+      selectDataConnection,
       createDashboard,
       renameDashboard,
       deleteDashboard,
-      setDashboardConnection,
+      publishActive,
+      unpublishActive,
       widgets,
       theme,
       setTheme,
       drawer,
       openWidgetEdit,
       openThemeEdit,
-      openConnect,
       closeDrawer,
       messages,
       busy,
@@ -416,6 +468,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       sendMessage,
       addConnection,
       testConnection,
+      saveConnection,
       onLayoutChange,
       updateWidget,
       removeWidget,
@@ -424,23 +477,27 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       pushAssistant,
     }),
     [
+      view,
+      setView,
       connections,
       dashboards,
       activeDashboardId,
       activeDashboard,
       activeConnectionId,
       selectDashboard,
+      dataConnectionId,
+      selectDataConnection,
       createDashboard,
       renameDashboard,
       deleteDashboard,
-      setDashboardConnection,
+      publishActive,
+      unpublishActive,
       widgets,
       theme,
       setTheme,
       drawer,
       openWidgetEdit,
       openThemeEdit,
-      openConnect,
       closeDrawer,
       messages,
       busy,
@@ -449,6 +506,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       sendMessage,
       addConnection,
       testConnection,
+      saveConnection,
       onLayoutChange,
       updateWidget,
       removeWidget,

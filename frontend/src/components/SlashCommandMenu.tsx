@@ -9,6 +9,9 @@ import {
 import { useAppState } from "../context/AppState";
 import type { SlashCommand } from "../slash/commands";
 import { matchCommands } from "../slash/commands";
+import { Button } from "../components/ui/button";
+import { Input } from "../components/ui/input";
+import { SelectList, SelectListRow } from "../components/ui/select-list";
 
 type Target =
   | { kind: "widget"; id: string }
@@ -21,6 +24,7 @@ type Step =
   | { kind: "pick-widget"; command: SlashCommand }
   | { kind: "pick-connection"; command: SlashCommand }
   | { kind: "enter-name"; command: SlashCommand }
+  | { kind: "pick-connection-for-new"; command: SlashCommand; name: string }
   | { kind: "busy" };
 
 const NAME_LABELS: Record<string, string> = {
@@ -47,10 +51,10 @@ export const SlashCommandMenu = forwardRef<
     refreshDashboard,
     openWidgetEdit,
     openThemeEdit,
-    openConnect,
     createDashboard,
     renameDashboard,
-    setDashboardConnection,
+    publishActive,
+    unpublishActive,
   } = useAppState();
   const [step, setStep] = useState<Step>({ kind: "pick-command" });
   const [value, setValue] = useState("");
@@ -138,27 +142,46 @@ export const SlashCommandMenu = forwardRef<
       case "theme":
         openThemeEdit();
         break;
-      case "connect":
-        openConnect();
-        break;
-      case "use-db":
-        if (target?.kind === "connection") {
-          setDashboardConnection(target.id);
-          onFeedback("Database set for this dashboard.");
-        }
-        break;
       case "new":
-        if (target?.kind === "name") {
-          await createDashboard(target.value);
-          onFeedback(`Created dashboard “${target.value}”.`);
+        // name + connection captured by pick-connection-for-new step
+        break;
+      case "publish": {
+        const url = await publishActive();
+        if (url) {
+          onFeedback(`Published. Share this link: ${url}`);
+        } else {
+          onFeedback("Could not publish the dashboard.");
         }
+        break;
+      }
+      case "unpublish":
+        await unpublishActive();
+        onFeedback("Dashboard unpublished.");
         break;
     }
     close();
   };
 
+  const pickConnectionForNew = async (connectionId: number) => {
+    if (step.kind !== "pick-connection-for-new") return;
+    setStep({ kind: "busy" });
+    await createDashboard(step.name, connectionId);
+    onFeedback(`Created dashboard “${step.name}”.`);
+    close();
+  };
+
   const submitName = () => {
     if (step.kind !== "enter-name") return;
+    if (step.command.needsConnectionForNew) {
+      if (connections.length === 0) {
+        onFeedback("No databases yet. Open the Data view to add one.");
+        close();
+        return;
+      }
+      setHighlight(0);
+      setStep({ kind: "pick-connection-for-new", command: step.command, name: value });
+      return;
+    }
     runCommand(step.command, { kind: "name", value });
   };
 
@@ -174,7 +197,8 @@ export const SlashCommandMenu = forwardRef<
     let count = 0;
     if (step.kind === "pick-command") count = matches.length;
     else if (step.kind === "pick-widget") count = widgets.length;
-    else if (step.kind === "pick-connection") count = connections.length;
+    else if (step.kind === "pick-connection" || step.kind === "pick-connection-for-new")
+      count = connections.length;
     if (count === 0) return;
 
     if (e.key === "ArrowDown") {
@@ -194,6 +218,9 @@ export const SlashCommandMenu = forwardRef<
       } else if (step.kind === "pick-connection") {
         const connection = connections[highlight];
         if (connection) pickConnection(step.command, connection.id);
+      } else if (step.kind === "pick-connection-for-new") {
+        const connection = connections[highlight];
+        if (connection) pickConnectionForNew(connection.id);
       }
     }
   };
@@ -205,25 +232,20 @@ export const SlashCommandMenu = forwardRef<
   return (
     <div className="absolute bottom-full left-4 right-4 z-30 mb-2 overflow-hidden rounded-xl border border-border bg-surface-raised shadow-2xl">
       {step.kind === "pick-command" && (
-        <div className="max-h-60 overflow-y-auto p-1" ref={listRef}>
+        <SelectList className="p-1" ref={listRef}>
           {matches.length === 0 && (
             <div className="px-3 py-2 text-sm text-text-faint">
               No command matches “{token}”.
             </div>
           )}
           {matches.map((command, i) => (
-            <button
+            <SelectListRow
               key={command.name}
-              type="button"
+              highlighted={i === highlight}
               onMouseEnter={() => setHighlight(i)}
               onClick={() => startCommand(command)}
-              className={`flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left text-[13px] ${
-                i === highlight
-                  ? "bg-surface-hover text-text-primary"
-                  : "text-text-primary"
-              }`}
             >
-              <span>
+              <span className="min-w-0 flex-1">
                 <span className="font-semibold text-accent">
                   /{command.name}
                 </span>
@@ -232,9 +254,9 @@ export const SlashCommandMenu = forwardRef<
                 </span>
               </span>
               <span className="text-xs text-text-faint">↵</span>
-            </button>
+            </SelectListRow>
           ))}
-        </div>
+        </SelectList>
       )}
 
       {step.kind === "pick-widget" && (
@@ -242,24 +264,19 @@ export const SlashCommandMenu = forwardRef<
           <div className="px-2 pb-1 text-xs uppercase tracking-wide text-text-muted">
             Select a widget to /{step.command.name}
           </div>
-          <div className="max-h-60 overflow-y-auto" ref={listRef}>
+          <SelectList className="px-1 pb-1" ref={listRef}>
             {widgets.map((w, i) => (
-              <button
+              <SelectListRow
                 key={w.id}
-                type="button"
+                highlighted={i === highlight}
                 onMouseEnter={() => setHighlight(i)}
                 onClick={() => pickWidget(step.command, w.id)}
-                className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[13px] ${
-                  i === highlight
-                    ? "bg-surface-hover text-text-primary"
-                    : "text-text-primary"
-                }`}
               >
-                <span>{w.title}</span>
+                <span className="min-w-0 flex-1 truncate">{w.title}</span>
                 <span className="text-xs text-text-faint">{w.type}</span>
-              </button>
+              </SelectListRow>
             ))}
-          </div>
+          </SelectList>
         </div>
       )}
 
@@ -268,24 +285,40 @@ export const SlashCommandMenu = forwardRef<
           <div className="px-2 pb-1 text-xs uppercase tracking-wide text-text-muted">
             Select a database to /{step.command.name}
           </div>
-          <div className="max-h-60 overflow-y-auto" ref={listRef}>
+          <SelectList className="px-1 pb-1" ref={listRef}>
             {connections.map((c, i) => (
-              <button
+              <SelectListRow
                 key={c.id}
-                type="button"
+                highlighted={i === highlight}
                 onMouseEnter={() => setHighlight(i)}
                 onClick={() => pickConnection(step.command, c.id)}
-                className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[13px] ${
-                  i === highlight
-                    ? "bg-surface-hover text-text-primary"
-                    : "text-text-primary"
-                }`}
               >
-                <span>{c.name}</span>
+                <span className="min-w-0 flex-1 truncate">{c.name}</span>
                 <span className="text-xs text-text-faint">{c.database_name}</span>
-              </button>
+              </SelectListRow>
             ))}
+          </SelectList>
+        </div>
+      )}
+
+      {step.kind === "pick-connection-for-new" && (
+        <div className="p-2">
+          <div className="px-2 pb-1 text-xs uppercase tracking-wide text-text-muted">
+            Choose a database for “{step.name}”
           </div>
+          <SelectList className="px-1 pb-1" ref={listRef}>
+            {connections.map((c, i) => (
+              <SelectListRow
+                key={c.id}
+                highlighted={i === highlight}
+                onMouseEnter={() => setHighlight(i)}
+                onClick={() => pickConnectionForNew(c.id)}
+              >
+                <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                <span className="text-xs text-text-faint">{c.database_name}</span>
+              </SelectListRow>
+            ))}
+          </SelectList>
         </div>
       )}
 
@@ -294,7 +327,7 @@ export const SlashCommandMenu = forwardRef<
           <label className="mb-1 block text-xs text-text-muted">
             {NAME_LABELS[step.command.name] ?? "Name"}
           </label>
-          <input
+          <Input
             ref={nameInputRef}
             value={value}
             onChange={(e) => setValue(e.target.value)}
@@ -306,16 +339,15 @@ export const SlashCommandMenu = forwardRef<
               }
             }}
             placeholder="Enter a name"
-            className="w-full rounded-lg border border-border bg-surface-nested px-2.5 py-1.5 text-[13px] text-text-primary outline-none focus:border-border-strong"
           />
-          <button
+          <Button
             type="button"
             onClick={() => submitName()}
             disabled={!value.trim()}
-            className="mt-2 rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-accent-contrast hover:bg-accent-hover disabled:opacity-50"
+            className="mt-2"
           >
             Save
-          </button>
+          </Button>
         </div>
       )}
 

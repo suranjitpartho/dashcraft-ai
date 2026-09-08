@@ -16,20 +16,21 @@
 
 /* Light theme (default) */
 :root {
-  --surface: #eef1f6;          /* page background          */
-  --surface-raised: #ffffff;   /* cards / sidebar / canvas  */
-  --surface-nested: #f4f6fb;   /* inputs, hovers, menus     */
-  --surface-hover: #e9edf5;    /* interactive hover surface */
-  --border: #d6dbe6;           /* default border            */
-  --border-strong: #b6bfd0;    /* focus border              */
+  --surface: #c6cedd;          /* chrome: header / sidebar     */
+  --canvas: #e7ecf3;           /* workspace backdrop           */
+  --surface-raised: #ffffff;   /* cards / widgets / panels     */
+  --surface-nested: #eef2f8;   /* inputs, controls, menus      */
+  --surface-hover: #e1e7f1;    /* interactive hover surface    */
+  --border: #b9c2d4;           /* default border               */
+  --border-strong: #93a1ba;    /* focus / emphasis border      */
 
-  --text-primary: #16202e;     /* primary text              */
-  --text-muted: #5a6678;       /* secondary text            */
-  --text-faint: #8290a5;       /* placeholder / disabled     */
+  --text-primary: #16202e;     /* primary text                 */
+  --text-muted: #5a6678;       /* secondary text               */
+  --text-faint: #8290a5;       /* placeholder / disabled       */
 
-  --accent: #475569;           /* primary action (muted slate)   */
-  --accent-hover: #334155;     /* primary action hover           */
-  --accent-contrast: #ffffff;  /* text on accent                 */
+  --accent: #475569;           /* primary action (muted slate) */
+  --accent-hover: #334155;     /* primary action hover         */
+  --accent-contrast: #ffffff;  /* text on accent               */
   --accent-soft: rgba(71, 85, 105, 0.12);
 
   --success: #16a34a;
@@ -39,11 +40,16 @@
   --warning: #d97706;
   --warning-bg: rgba(217, 119, 6, 0.14);
 
+  /* Radix floating surfaces (menus, popovers, tooltips) layer above raised. */
+  --surface-overlay: #ffffff;
+  --ring: rgba(71, 85, 105, 0.45);
+  --overlay: rgba(15, 23, 42, 0.45);
+
   /* Chart chrome (used by Recharts via var(--chart-*)) */
-  --chart-grid: #d6dbe6;
+  --chart-grid: #b9c2d4;
   --chart-axis: #5a6678;
   --chart-tooltip-bg: #ffffff;
-  --chart-tooltip-border: #d6dbe6;
+  --chart-tooltip-border: #b9c2d4;
 
   /* Per-dashboard accent; overridden by JS from the active Dashboard.theme. */
   --dashboard-accent: #6366f1;
@@ -51,20 +57,21 @@
 
 /* Dark theme */
 .dark {
-  --surface: #020617;
-  --surface-raised: #0f172a;
-  --surface-nested: #1e293b;
-  --surface-hover: #273449;
-  --border: #334155;
-  --border-strong: #64748b;
+  --surface: #121725;
+  --canvas: #1a2232;
+  --surface-raised: #212c40;
+  --surface-nested: #283349;
+  --surface-hover: #2f3c56;
+  --border: #2a3750;
+  --border-strong: #47597a;
 
   --text-primary: #e2e8f0;
   --text-muted: #94a3b8;
   --text-faint: #64748b;
 
-  --accent: #cbd5e1;           /* primary action (muted slate)   */
-  --accent-hover: #e2e8f0;     /* primary action hover           */
-  --accent-contrast: #0f172a;  /* text on accent                 */
+  --accent: #cbd5e1;           /* primary action (muted slate) */
+  --accent-hover: #e2e8f0;     /* primary action hover         */
+  --accent-contrast: #0f172a;  /* text on accent               */
   --accent-soft: rgba(203, 213, 225, 0.16);
 
   --success: #4ade80;
@@ -74,19 +81,27 @@
   --warning: #fbbf24;
   --warning-bg: rgba(251, 191, 36, 0.16);
 
-  --chart-grid: #334155;
+  --surface-overlay: #232e44;
+  --ring: rgba(148, 163, 184, 0.5);
+  --overlay: rgba(2, 6, 23, 0.6);
+
+  --chart-grid: #2d3a55;
   --chart-axis: #94a3b8;
-  --chart-tooltip-bg: #0f172a;
-  --chart-tooltip-border: #334155;
+  --chart-tooltip-bg: #1f2940;
+  --chart-tooltip-border: #33415c;
 }
 
 @theme inline {
   --color-surface: var(--surface);
+  --color-canvas: var(--canvas);
   --color-surface-raised: var(--surface-raised);
   --color-surface-nested: var(--surface-nested);
   --color-surface-hover: var(--surface-hover);
+  --color-surface-overlay: var(--surface-overlay);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
+  --color-ring: var(--ring);
+  --color-overlay: var(--overlay);
 
   --color-text-primary: var(--text-primary);
   --color-text-muted: var(--text-muted);
@@ -177,4 +192,33 @@
 .dashboard-scope .react-grid-item > .react-resizable-handle::after {
   border-right: 2px solid var(--border-strong);
   border-bottom: 2px solid var(--border-strong);
+}
+
+/* --- react-day-picker theming (M10) --- */
+.rdp-themed {
+  --rdp-accent-color: var(--accent-contrast);
+  --rdp-accent-background-color: var(--accent);
+  color: var(--text-primary);
+}
+.rdp-themed .rdp-day_button {
+  color: var(--text-primary);
+}
+.rdp-themed .rdp-outside {
+  color: var(--text-faint);
+  opacity: 1;
+}
+.rdp-themed .rdp-disabled {
+  opacity: 0.4;
+}
+.rdp-themed .rdp-today:not(.rdp-selected) {
+  color: var(--accent);
+  font-weight: 600;
+}
+.rdp-themed .rdp-selected .rdp-day_button {
+  border: 1px solid var(--accent);
+}
+.rdp-themed .rdp-day_button:hover:not(.rdp-selected),
+.rdp-themed .rdp-nav_button:hover {
+  background-color: var(--surface-hover);
+  color: var(--text-primary);
 }

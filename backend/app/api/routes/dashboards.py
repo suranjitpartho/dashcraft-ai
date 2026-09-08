@@ -1,5 +1,7 @@
 from typing import Any
 
+import secrets
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlmodel import Session, select
@@ -24,6 +26,8 @@ class DashboardRead(BaseModel):
     widgets: list[dict[str, Any]]
     updated_at: str
     connection_id: int | None
+    slug: str | None
+    is_published: bool
 
 
 def _to_read(dashboard: Dashboard) -> DashboardRead:
@@ -34,7 +38,20 @@ def _to_read(dashboard: Dashboard) -> DashboardRead:
         widgets=dashboard.widgets,
         updated_at=dashboard.updated_at.isoformat(),
         connection_id=dashboard.connection_id,
+        slug=dashboard.slug,
+        is_published=dashboard.is_published,
     )
+
+
+def _new_slug(session: Session) -> str:
+    """Generate a unique, url-safe share slug."""
+    while True:
+        candidate = secrets.token_urlsafe(10)
+        existing = session.exec(
+            select(Dashboard).where(Dashboard.slug == candidate)
+        ).first()
+        if existing is None:
+            return candidate
 
 
 @router.get("", response_model=list[DashboardRead])
@@ -108,4 +125,42 @@ def delete_dashboard(dashboard_id: int, session: Session = Depends(get_session))
         raise HTTPException(status_code=404, detail="Dashboard not found.")
     session.delete(dashboard)
     session.commit()
+    return _to_read(dashboard)
+
+
+class PublishRead(BaseModel):
+    id: int
+    slug: str
+
+
+@router.post("/{dashboard_id}/publish", response_model=PublishRead)
+def publish_dashboard(
+    dashboard_id: int,
+    session: Session = Depends(get_session),
+) -> PublishRead:
+    dashboard = session.get(Dashboard, dashboard_id)
+    if dashboard is None:
+        raise HTTPException(status_code=404, detail="Dashboard not found.")
+    if not dashboard.is_published or not dashboard.slug:
+        dashboard.slug = dashboard.slug or _new_slug(session)
+        dashboard.is_published = True
+        session.add(dashboard)
+        session.commit()
+        session.refresh(dashboard)
+    return PublishRead(id=dashboard.id, slug=dashboard.slug or "")
+
+
+@router.post("/{dashboard_id}/unpublish", response_model=DashboardRead)
+def unpublish_dashboard(
+    dashboard_id: int,
+    session: Session = Depends(get_session),
+) -> DashboardRead:
+    dashboard = session.get(Dashboard, dashboard_id)
+    if dashboard is None:
+        raise HTTPException(status_code=404, detail="Dashboard not found.")
+    dashboard.is_published = False
+    dashboard.slug = None
+    session.add(dashboard)
+    session.commit()
+    session.refresh(dashboard)
     return _to_read(dashboard)

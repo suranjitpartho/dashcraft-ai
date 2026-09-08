@@ -27,6 +27,8 @@ class FakeConnector:
                 {"column_name": "month", "data_type": "varchar"},
                 {"column_name": "amount", "data_type": "decimal"},
             ]
+        if "information_schema.key_column_usage" in q:
+            return []
         return [{"month": "Jan", "revenue": 10.0}]
 
     async def connect(self) -> None:
@@ -158,6 +160,8 @@ async def test_query_failure_heals_and_returns_fallback(monkeypatch) -> None:
                 {"column_name": "month", "data_type": "varchar"},
                 {"column_name": "amount", "data_type": "decimal"},
             ]
+        if "information_schema.key_column_usage" in q:
+            return []
         raise RuntimeError("Unknown column 'broken'")
 
     _fake_builder(monkeypatch, execution=fail_on_sales)

@@ -4,7 +4,7 @@ import datetime
 import decimal
 from typing import Any
 
-from app.agents.collect import describe_schema
+from app.agents.collect import build_dictionary_block, describe_schema, fetch_foreign_keys
 from app.agents.graph import build_agent
 from app.agents.prompts import MAX_RETRIES
 from app.agents.state import GraphState, WidgetSpec
@@ -40,7 +40,7 @@ async def run_agent(
     connection: Connection,
     password: str,
     user_input: str,
-    data_dictionary: str = "",
+    data_dictionary: dict[str, Any] | str | None = None,
     current_widgets: list[WidgetSpec] | None = None,
 ) -> dict[str, Any]:
     """Run one agent turn against a stored target connection.
@@ -54,12 +54,18 @@ async def run_agent(
     try:
         await connector.connect()
         schema = await describe_schema(connector)
+        foreign_keys = await fetch_foreign_keys(connector)
+        dictionary = (
+            data_dictionary
+            if isinstance(data_dictionary, str)
+            else build_dictionary_block(data_dictionary, foreign_keys)
+        )
 
         state: GraphState = {
             "input": user_input,
             "messages": [{"role": "user", "content": user_input}],
             "db_schema": schema,
-            "data_dictionary": data_dictionary,
+            "data_dictionary": dictionary,
             "current_widgets": current_widgets or [],
             "connector": connector,
             "pending_sql": None,

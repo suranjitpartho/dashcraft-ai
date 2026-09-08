@@ -18,7 +18,6 @@ router = APIRouter(prefix="/agent", tags=["agent"])
 class AgentTurnPayload(BaseModel):
     dashboard_id: int
     input: str
-    data_dictionary: str = ""
     current_widgets: list[dict[str, Any]] = []
 
 
@@ -42,7 +41,7 @@ async def agent_chat(
         connection=connection,
         password=password,
         user_input=payload.input,
-        data_dictionary=payload.data_dictionary,
+        data_dictionary=connection.data_dictionary,
         current_widgets=payload.current_widgets,
     )
 

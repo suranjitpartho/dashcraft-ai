@@ -1,6 +1,10 @@
 import { useState, type FormEvent, type KeyboardEvent, useRef, useEffect } from "react";
 import { useAppState } from "../context/AppState";
 import { SlashCommandMenu, type SlashMenuHandle } from "./SlashCommandMenu";
+import { Button } from "../components/ui/button";
+import { Textarea } from "../components/ui/textarea";
+import { Banner } from "../components/ui/banner";
+import { MessageBubble } from "../components/ui/message-bubble";
 
 export function ChatSidebar() {
   const { messages, busy, error, sendMessage, activeConnectionId, pushAssistant } =
@@ -49,27 +53,12 @@ export function ChatSidebar() {
           </p>
         )}
         {messages.map((m, i) => (
-          <div
-            key={i}
-            className={`max-w-full rounded-lg px-2.5 py-1.5 text-[13px] ${
-              m.role === "user"
-                ? "ml-6 bg-accent text-accent-contrast"
-                : "mr-6 bg-surface-nested text-text-primary"
-            }`}
-          >
+          <MessageBubble key={i} role={m.role}>
             {m.content}
-          </div>
+          </MessageBubble>
         ))}
-        {busy && (
-          <div className="mr-6 max-w-full rounded-lg bg-surface-nested px-2.5 py-1.5 text-[13px] text-text-muted">
-            Thinking…
-          </div>
-        )}
-        {error && !busy && (
-          <div className="mr-6 max-w-full rounded-lg bg-danger-bg px-2.5 py-1.5 text-[13px] text-danger">
-            {error}
-          </div>
-        )}
+        {busy && <Banner variant="loading">Thinking…</Banner>}
+        {error && !busy && <Banner variant="error">{error}</Banner>}
         <div ref={bottomRef} />
       </div>
 
@@ -82,7 +71,7 @@ export function ChatSidebar() {
             onFeedback={feedback}
           />
         )}
-        <textarea
+        <Textarea
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={onKeyDown}
@@ -93,15 +82,15 @@ export function ChatSidebar() {
               ? "No database for this dashboard. Try /connect or /use-db…"
               : "Describe your chart…"
           }
-          className="w-full resize-none rounded-lg border border-border bg-surface-nested px-2.5 py-1.5 text-[13px] text-text-primary outline-none placeholder:text-text-faint focus:border-border-strong"
+          className="resize-none"
         />
-        <button
+        <Button
           type="submit"
           disabled={busy || !draft.trim()}
-          className="mt-2 w-full rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-accent-contrast transition hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+          className="mt-2 w-full disabled:cursor-not-allowed"
         >
           Send
-        </button>
+        </Button>
       </form>
     </aside>
   );

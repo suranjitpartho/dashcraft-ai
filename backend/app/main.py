@@ -8,6 +8,7 @@ from sqlmodel import SQLModel
 from app.api.routes.agent import router as agent_router
 from app.api.routes.connections import router as connections_router
 from app.api.routes.dashboards import router as dashboards_router
+from app.api.routes.public import router as public_router
 from app.core.config import get_settings
 from app.core.db import engine
 
@@ -33,6 +34,31 @@ async def lifespan(app: FastAPI):
                     "ADD COLUMN IF NOT EXISTS connection_id INTEGER"
                 )
             )
+            conn.execute(
+                sa_text(
+                    "ALTER TABLE connections "
+                    "ADD COLUMN IF NOT EXISTS data_dictionary JSON"
+                )
+            )
+            conn.execute(
+                sa_text(
+                    "ALTER TABLE dashboards "
+                    "ADD COLUMN IF NOT EXISTS slug VARCHAR"
+                )
+            )
+            conn.execute(
+                sa_text(
+                    "ALTER TABLE dashboards "
+                    "ADD COLUMN IF NOT EXISTS is_published BOOLEAN "
+                    "NOT NULL DEFAULT FALSE"
+                )
+            )
+            conn.execute(
+                sa_text(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS ix_dashboards_slug "
+                    "ON dashboards (slug)"
+                )
+            )
     SQLModel.metadata.create_all(engine)
     yield
 
@@ -50,6 +76,7 @@ app.add_middleware(
 app.include_router(connections_router)
 app.include_router(agent_router)
 app.include_router(dashboards_router)
+app.include_router(public_router)
 
 
 @app.get("/health")

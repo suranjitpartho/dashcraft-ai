@@ -1,6 +1,11 @@
 import type { AgentReply, AgentTurnPayload } from "../types/agent";
-import type { Connection, NewConnectionInput } from "../types/connection";
-import type { Dashboard } from "../types/dashboard";
+import type {
+  Connection,
+  ConnectionSchema,
+  DataDictionary,
+  NewConnectionInput,
+} from "../types/connection";
+import type { Dashboard, PublicDashboard } from "../types/dashboard";
 import type { WidgetSpec } from "../types/widget";
 
 const API_BASE_URL =
@@ -39,6 +44,29 @@ export function testConnection(id: number): Promise<{ status: string }> {
   return request<{ status: string }>(`/connections/${id}/test`, {
     method: "POST",
   });
+}
+
+export function saveConnection(
+  id: number,
+  payload: { name?: string; data_dictionary?: DataDictionary | null },
+): Promise<Connection> {
+  return request<Connection>(`/connections/${id}`, {
+    method: "PUT",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function getConnectionSchema(id: number): Promise<ConnectionSchema> {
+  return request<ConnectionSchema>(`/connections/${id}/schema`);
+}
+
+export function getTablePreview(
+  id: number,
+  table: string,
+): Promise<{ rows: Record<string, unknown>[] }> {
+  return request<{ rows: Record<string, unknown>[] }>(
+    `/connections/${id}/preview?table=${encodeURIComponent(table)}`,
+  );
 }
 
 export function runQuery(
@@ -99,4 +127,20 @@ export function saveDashboard(
     method: "PUT",
     body: JSON.stringify(payload),
   });
+}
+
+export function publishDashboard(id: number): Promise<{ id: number; slug: string }> {
+  return request<{ id: number; slug: string }>(`/dashboards/${id}/publish`, {
+    method: "POST",
+  });
+}
+
+export function unpublishDashboard(id: number): Promise<Dashboard> {
+  return request<Dashboard>(`/dashboards/${id}/unpublish`, {
+    method: "POST",
+  });
+}
+
+export function getPublishedDashboard(slug: string): Promise<PublicDashboard> {
+  return request<PublicDashboard>(`/public/${encodeURIComponent(slug)}`);
 }
