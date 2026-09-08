@@ -28,6 +28,11 @@ class Dashboard(SQLModel, table=True):
         default_factory=list,
         sa_column=Column(JSON),
     )
+    # Serialized list of dashboard-level FilterSpec (see app/agents/state.py).
+    filters: list[dict[str, Any]] = Field(
+        default_factory=list,
+        sa_column=Column(JSON),
+    )
     # Public share slug; set only when the dashboard is published. Unique.
     slug: str | None = Field(default=None, index=True, unique=True)
     # Whether this dashboard is reachable via a public read-only /public/{slug}.

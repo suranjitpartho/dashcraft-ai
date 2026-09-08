@@ -89,6 +89,29 @@ def _router(intent: str):
     return route
 
 
+def _filter_route(system: str, user: str, temperature: float = 0.2):
+    if "router" in system:
+        return {"intent": "filter"}
+    if "create a dashboard filter" in system:
+        return {"column": "sales.region", "type": "multi", "label": "Region"}
+    return {"intent": "chat"}
+
+
+@pytest.mark.asyncio
+async def test_filter_intent_returns_filter_spec(monkeypatch) -> None:
+    become(monkeypatch, _filter_route)
+    _fake_builder(monkeypatch)
+    result = await client_module.run_agent(
+        connection=_connection(), password="pw", user_input="filter by region"
+    )
+    assert result["intent"] == "filter"
+    assert result["widget"] is None
+    assert result["filter"]["column"] == "sales.region"
+    assert result["filter"]["type"] == "multi"
+    assert result["filter"]["id"].startswith("f-")
+    assert "Region" in result["reply"]
+
+
 def test_json_safe_converts_decimal_and_datetime() -> None:
     rows = [
         {

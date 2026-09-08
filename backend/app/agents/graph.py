@@ -15,6 +15,7 @@ from langgraph.graph import END, START, StateGraph
 from app.agents.nodes import (
     chart_spec_node,
     execute_validate_node,
+    filter_spec_node,
     router_node,
     should_retry,
     sql_gen_node,
@@ -30,16 +31,26 @@ def build_agent():
     graph.add_node("sql_gen", sql_gen_node)
     graph.add_node("execute_validate", execute_validate_node)
     graph.add_node("chart_spec", chart_spec_node)
+    graph.add_node("filter_spec", filter_spec_node)
 
     graph.add_edge(START, "router")
 
     # chart and layout intents both feed the SQL generator in this phase;
-    # chat short-circuits (handled by the client around the graph).
+    # filter short-circuits to the filter synthesizer; chat short-circuits
+    # (handled by the client around the graph).
     graph.add_conditional_edges(
         "router",
-        lambda s: "sql_gen" if s.get("intent") in {"chart", "layout"} else END,
+        lambda s: (
+            "filter_spec"
+            if s.get("intent") == "filter"
+            else "sql_gen"
+            if s.get("intent") in {"chart", "layout"}
+            else END
+        ),
+        {"filter_spec": "filter_spec", "sql_gen": "sql_gen", "__end__": END},
     )
 
+    graph.add_edge("filter_spec", END)
     graph.add_edge("sql_gen", "execute_validate")
 
     graph.add_conditional_edges(

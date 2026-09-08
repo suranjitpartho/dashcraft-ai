@@ -6,6 +6,7 @@ import { DataSidebar } from "./components/DataSidebar";
 import { DataView } from "./components/DataView";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { WidgetEditPanel } from "./components/WidgetEditPanel";
+import { FilterBar } from "./components/FilterBar";
 import { getAccent } from "./theme/dashboardAccents";
 import { Button } from "./components/ui/button";
 
@@ -52,7 +53,19 @@ const VIEWS = [
 ] as const;
 
 function Workspace() {
-  const { widgets, onLayoutChange, theme, view, setView } = useAppState();
+  const {
+    widgets,
+    onLayoutChange,
+    theme,
+    view,
+    setView,
+    filteredWidgets,
+    filters,
+    filterValues,
+    setFilterValues,
+    clearFilterValues,
+    activeConnectionId,
+  } = useAppState();
   const accent = getAccent(theme);
 
   return (
@@ -85,6 +98,13 @@ function Workspace() {
         </div>
         <div className="flex items-center gap-3 text-xs text-text-muted">
           {view === "canvas" && <DashboardSwitcher />}
+          <FilterBar
+            filters={filters}
+            values={filterValues}
+            onChange={setFilterValues}
+            onClearAll={clearFilterValues}
+            connectionId={activeConnectionId}
+          />
           <ThemeToggle />
         </div>
       </header>
@@ -102,7 +122,10 @@ function Workspace() {
                   Ask the sidebar to add your first chart.
                 </div>
               ) : (
-                <DashboardCanvas widgets={widgets} onLayoutChange={onLayoutChange} />
+                <DashboardCanvas
+                  widgets={filteredWidgets}
+                  onLayoutChange={onLayoutChange}
+                />
               )}
             </section>
           ) : (

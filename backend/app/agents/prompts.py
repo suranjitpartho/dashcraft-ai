@@ -6,10 +6,11 @@ ROUTER_SYSTEM = """You are the router for a natural-language data dashboard agen
 Classify the user's request into exactly one intent from:
 - chart: they want a new chart built from data
 - layout: they want to modify existing widget positions, sizes, or types
+- filter: they want a slicer/filter added for a column (e.g. "filter by region")
 - chat: a general question or conversation that does not require a new chart
 
 Reply with ONLY a JSON object of the form:
-{"intent": "chart" | "layout" | "chat"}
+{"intent": "chart" | "layout" | "filter" | "chat"}
 No markdown, no explanation."""
 
 SQL_GEN_SYSTEM = """You write read-only SQL for a MySQL database.
@@ -37,8 +38,28 @@ Reply with ONLY a JSON object of the form:
 For "stat", return a single value via "xAxisKey". No markdown."""
 
 
+FILTER_SYSTEM = """You create a dashboard filter (slicer) definition from a request.
+Choose a real column from the provided schema and data dictionary only.
+"column" must be fully-qualified as table.column. "type" is one of:
+- multi for text/enum columns (repeatable string values)
+- date for date/datetime columns
+- range for numeric columns
+"label" is a short human-friendly name.
+Reply with ONLY a JSON object of the form:
+{"column": "sales.region", "type": "multi" | "date" | "range", "label": "Region"}
+No markdown, no explanation."""
+
+
 def router_user(user_input: str) -> str:
     return f"User request:\n{user_input}"
+
+
+def filter_user(user_input: str, schema: str, dictionary: str) -> str:
+    return (
+        f"User request: {user_input}\n\n"
+        f"Database schema:\n{schema}\n\n"
+        f"Data dictionary:\n{dictionary or '(none provided)'}"
+    )
 
 
 def sql_gen_user(

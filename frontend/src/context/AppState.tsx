@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -15,6 +16,8 @@ import type {
   NewConnectionInput,
 } from "../types/connection";
 import type { WidgetSpec } from "../types/widget";
+import type { FilterSpec } from "../types/filter";
+import type { QueryFilter } from "../api/client";
 import { DEFAULT_ACCENT_ID } from "../theme/dashboardAccents";
 
 export interface ChatMessage {
@@ -48,6 +51,14 @@ interface AppStateValue {
   widgets: WidgetSpec[];
   theme: string;
   setTheme: (themeId: string) => void;
+  filters: FilterSpec[];
+  filterValues: Record<string, (string | number)[]>;
+  addFilter: (filter: FilterSpec) => void;
+  updateFilter: (id: string, patch: Partial<FilterSpec>) => void;
+  removeFilter: (id: string) => void;
+  setFilterValues: (id: string, values: (string | number)[]) => void;
+  clearFilterValues: () => void;
+  filteredWidgets: WidgetSpec[];
   drawer: DrawerState;
   openWidgetEdit: (widgetId: string) => void;
   openThemeEdit: () => void;
@@ -76,6 +87,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [activeDashboardId, setActiveDashboardId] = useState<number | null>(null);
   const [dataConnectionId, setDataConnectionId] = useState<number | null>(null);
   const [widgets, setWidgets] = useState<WidgetSpec[]>([]);
+  const [filters, setFilters] = useState<FilterSpec[]>([]);
   const [theme, setThemeState] = useState<string>(DEFAULT_ACCENT_ID);
   const [drawer, setDrawer] = useState<DrawerState>(null);
   const [view, setViewState] = useState<View>("canvas");
@@ -106,6 +118,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         setDashboards(boardsArr);
         setActiveDashboardId(selected.id);
         setWidgets(selected.widgets);
+        setFilters(selected.filters ?? []);
         setThemeState(selected.theme);
       } catch (err) {
         if (!cancelled) setError(String(err));
@@ -158,6 +171,54 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [persistWidgets, widgets],
   );
 
+  const persistFilters = useCallback(
+    (next: FilterSpec[]) => {
+      setFilters(next);
+      if (activeDashboardId === null) return;
+      api
+        .saveDashboard(activeDashboardId, { filters: next })
+        .then(() => {})
+        .catch((err) => setError(String(err)));
+    },
+    [activeDashboardId],
+  );
+
+  const addFilter = useCallback(
+    (filter: FilterSpec) => {
+      persistFilters([...filters, filter]);
+    },
+    [filters, persistFilters],
+  );
+
+  const updateFilter = useCallback(
+    (id: string, patch: Partial<FilterSpec>) => {
+      persistFilters(
+        filters.map((f) => (f.id === id ? { ...f, ...patch } : f)),
+      );
+    },
+    [filters, persistFilters],
+  );
+
+  const removeFilter = useCallback(
+    (id: string) => {
+      persistFilters(filters.filter((f) => f.id !== id));
+    },
+    [filters, persistFilters],
+  );
+
+  const filterValues = useMemo(() => {
+    const map: Record<string, (string | number)[]> = {};
+    filters.forEach((f) => {
+      map[f.id] = f.values ?? [];
+    });
+    return map;
+  }, [filters]);
+
+  // Widget data is now the source of truth: filter changes refetch every
+  // widget server-side (POST /query-filtered), so the rendered widgets equal
+  // the persisted ones. Kept as an indirection to avoid touching call sites.
+  const filteredWidgets = widgets;
+
   const setTheme = useCallback(
     (themeId: string) => {
       setThemeState(themeId);
@@ -189,9 +250,17 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
 
   const onLayoutChange = useCallback(
     (next: WidgetSpec[]) => {
-      persistWidgets(next);
+      // Only layout changes flow through here; data updates come via
+      // refresh/agent. Merge new layout onto the raw widgets so filtered
+      // display data is never persisted over the source of truth.
+      const nextLayout = new Map(next.map((w) => [w.id, w.layout]));
+      persistWidgets(
+        widgets.map((w) =>
+          nextLayout.has(w.id) ? { ...w, layout: nextLayout.get(w.id)! } : w,
+        ),
+      );
     },
-    [persistWidgets],
+    [persistWidgets, widgets],
   );
 
   const sendMessage = useCallback(
@@ -225,6 +294,9 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         if (reply.widget) {
           persistWidgets([...widgets, reply.widget]);
         }
+        if (reply.filter) {
+          addFilter(reply.filter);
+        }
       } catch (err) {
         setError(String(err));
         setMessages((prev) => [
@@ -235,7 +307,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         setBusy(false);
       }
     },
-    [activeDashboardId, activeConnectionId, busy, persistWidgets, widgets],
+    [activeDashboardId, activeConnectionId, addFilter, busy, persistWidgets, widgets],
   );
 
   const addConnection = useCallback(
@@ -283,7 +355,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       if (!clean) return;
       updateWidget(id, { title: clean });
     },
-    [updateWidget],
+    [activeDashboardId, patchDashboardEntry],
   );
 
   const selectDashboard = useCallback(
@@ -292,6 +364,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       if (!board) return;
       setActiveDashboardId(id);
       setWidgets(board.widgets);
+      setFilters(board.filters ?? []);
       setThemeState(board.theme);
     },
     [dashboards],
@@ -311,6 +384,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
         setDashboards((prev) => [...prev, created]);
         setActiveDashboardId(created.id);
         setWidgets(created.widgets);
+        setFilters(created.filters ?? []);
         setThemeState(created.theme);
       } catch (err) {
         setError(String(err));
@@ -351,6 +425,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
             const next = remaining[0];
             setActiveDashboardId(next.id);
             setWidgets(next.widgets);
+            setFilters(next.filters ?? []);
             setThemeState(next.theme);
           }
         })
@@ -403,35 +478,95 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const refreshDashboard = useCallback(async (): Promise<string> => {
-    if (activeConnectionId === null) {
-      return "No database selected to refresh.";
-    }
-    setBusy(true);
-    setError(null);
-    const updated: WidgetSpec[] = [];
-    const failures: string[] = [];
-    for (const w of widgets) {
-      if (!w.sql) {
-        updated.push(w);
-        continue;
+  const filtersToQuery = (active: FilterSpec[]): QueryFilter[] =>
+    active
+      .filter((f) => (f.values ?? []).length > 0)
+      .map((f) => ({
+        column: f.column,
+        op: f.type === "date" || f.type === "range" ? "date" : "in",
+        values: f.values ?? [],
+      }));
+
+  const refetchWidgets = useCallback(
+    async (activeFilters: FilterSpec[]): Promise<string> => {
+      if (activeConnectionId === null) {
+        return "No database selected to refresh.";
       }
-      try {
-        const res = await api.runQuery(activeConnectionId, w.sql);
-        updated.push({ ...w, data: res.rows });
-      } catch (err) {
-        failures.push(`${w.title} (${String(err)})`);
-        updated.push(w);
+      setBusy(true);
+      setError(null);
+      const activeFiltering = filtersToQuery(activeFilters);
+      const updated: WidgetSpec[] = [];
+      const failures: string[] = [];
+      for (const w of widgets) {
+        if (!w.sql) {
+          updated.push(w);
+          continue;
+        }
+        try {
+          const res =
+            activeFiltering.length > 0
+              ? await api.runQueryFiltered(
+                  activeConnectionId,
+                  w.sql,
+                  activeFiltering,
+                )
+              : await api.runQuery(activeConnectionId, w.sql);
+          updated.push({ ...w, data: res.rows });
+        } catch (err) {
+          failures.push(`${w.title} (${String(err)})`);
+          updated.push(w);
+        }
       }
+      persistWidgets(updated);
+      setBusy(false);
+      const okCount = updated.length - failures.length;
+      const base = `Refreshed ${okCount} widget${okCount === 1 ? "" : "s"}.`;
+      return failures.length
+        ? `${base} ${failures.length} failed: ${failures.join("; ")}.`
+        : base;
+    },
+    [activeConnectionId, persistWidgets, widgets],
+  );
+
+  const refreshDashboard = useCallback(
+    () => refetchWidgets(filters),
+    [filters, refetchWidgets],
+  );
+
+  const filterRefreshTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (filterRefreshTimer.current !== null) {
+        window.clearTimeout(filterRefreshTimer.current);
+      }
+    };
+  }, []);
+
+  const setFilterValues = useCallback(
+    (id: string, values: (string | number)[]) => {
+      const next = filters.map((f) => (f.id === id ? { ...f, values } : f));
+      persistFilters(next);
+      if (filterRefreshTimer.current !== null) {
+        window.clearTimeout(filterRefreshTimer.current);
+      }
+      filterRefreshTimer.current = window.setTimeout(() => {
+        void refetchWidgets(next);
+      }, 350);
+    },
+    [filters, persistFilters, refetchWidgets],
+  );
+
+  const clearFilterValues = useCallback(() => {
+    const next = filters.map((f) => ({ ...f, values: [] }));
+    persistFilters(next);
+    if (filterRefreshTimer.current !== null) {
+      window.clearTimeout(filterRefreshTimer.current);
     }
-    persistWidgets(updated);
-    setBusy(false);
-    const okCount = updated.length - failures.length;
-    const base = `Refreshed ${okCount} widget${okCount === 1 ? "" : "s"}.`;
-    return failures.length
-      ? `${base} ${failures.length} failed: ${failures.join("; ")}.`
-      : base;
-  }, [activeConnectionId, persistWidgets, widgets]);
+    filterRefreshTimer.current = window.setTimeout(() => {
+      void refetchWidgets(next);
+    }, 350);
+  }, [filters, persistFilters, refetchWidgets]);
 
   const pushAssistant = useCallback((text: string) => {
     setMessages((prev) => [...prev, { role: "assistant", content: text }]);
@@ -457,6 +592,14 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       widgets,
       theme,
       setTheme,
+      filters,
+      filterValues,
+      addFilter,
+      updateFilter,
+      removeFilter,
+      setFilterValues,
+      clearFilterValues,
+      filteredWidgets,
       drawer,
       openWidgetEdit,
       openThemeEdit,
@@ -495,6 +638,14 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       widgets,
       theme,
       setTheme,
+      filters,
+      filterValues,
+      addFilter,
+      updateFilter,
+      removeFilter,
+      setFilterValues,
+      clearFilterValues,
+      filteredWidgets,
       drawer,
       openWidgetEdit,
       openThemeEdit,

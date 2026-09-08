@@ -25,6 +25,7 @@ class PublicDashboardRead(BaseModel):
     theme: str
     connection_id: int | None
     widgets: list[dict[str, Any]]
+    filters: list[dict[str, Any]]
 
 
 @router.get("/{slug}", response_model=PublicDashboardRead)
@@ -45,4 +46,5 @@ def get_published_dashboard(
         theme=dashboard.theme,
         connection_id=dashboard.connection_id,
         widgets=dashboard.widgets,
+        filters=dashboard.filters or [],
     )

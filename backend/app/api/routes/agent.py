@@ -54,4 +54,10 @@ async def agent_chat(
         session.add(dashboard)
         session.commit()
 
+    filter_spec = result.get("filter")
+    if filter_spec is not None:
+        dashboard.filters = list(dashboard.filters) + [filter_spec]
+        session.add(dashboard)
+        session.commit()
+
     return result

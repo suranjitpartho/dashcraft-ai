@@ -83,8 +83,15 @@ async def run_agent(
     intent = result.get("intent", "chat")
     reply: str
     widget: WidgetSpec | None = None
+    filter_spec: dict[str, Any] | None = None
 
-    if intent in {"chart", "layout"}:
+    if intent == "filter":
+        filter_spec = result.get("filter_spec")
+        if filter_spec:
+            reply = f"Added a “{filter_spec['label']}” filter."
+        else:
+            reply = "I couldn't pick a filter column. Try /filter to choose manually."
+    elif intent in {"chart", "layout"}:
         if result.get("sql_error") and result.get("retry_count", 0) > MAX_RETRIES:
             reply = (
                 f"I couldn't run that query after {MAX_RETRIES} attempts. "
@@ -123,5 +130,6 @@ async def run_agent(
         "intent": intent,
         "reply": reply,
         "widget": widget,
+        "filter": filter_spec,
         "query_result": marshal_rows(result.get("query_result")),
     }

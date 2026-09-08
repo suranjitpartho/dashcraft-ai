@@ -5,10 +5,12 @@ from typing import Any
 from app.agents.llm import classify, complete_json
 from app.agents.prompts import (
     CHART_SYSTEM,
+    FILTER_SYSTEM,
     MAX_RETRIES,
     ROUTER_SYSTEM,
     SQL_GEN_SYSTEM,
     chart_user,
+    filter_user,
     router_user,
     sql_gen_user,
 )
@@ -17,7 +19,38 @@ from app.agents.state import GraphState, WidgetSpec
 
 def router_node(state: GraphState) -> dict[str, Any]:
     result = complete_json(ROUTER_SYSTEM, router_user(state["input"]), 0.0)
-    return {"intent": classify(result, {"chart", "layout", "chat"}, "chat")}
+    return {
+        "intent": classify(
+            result, {"chart", "layout", "filter", "chat"}, "chat"
+        )
+    }
+
+
+def filter_spec_node(state: GraphState) -> dict[str, Any]:
+    """Produce a FilterSpec from a natural-language filter request."""
+    result = complete_json(
+        FILTER_SYSTEM,
+        filter_user(
+            state["input"],
+            state.get("db_schema", ""),
+            state.get("data_dictionary", ""),
+        ),
+        0.0,
+    )
+    if not isinstance(result, dict):
+        return {"filter_spec": None}
+    column = str(result.get("column") or "").strip()
+    if not column:
+        return {"filter_spec": None}
+    return {
+        "filter_spec": {
+            "id": f"f-{abs(hash(state['input'])) % 1_000_000}",
+            "column": column,
+            "label": str(result.get("label") or column.split(".")[-1]),
+            "type": str(result.get("type") or "multi"),
+            "values": [],
+        }
+    }
 
 
 def sql_gen_node(state: GraphState) -> dict[str, Any]:
