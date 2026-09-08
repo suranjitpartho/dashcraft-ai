@@ -6,11 +6,10 @@ import type {
   ConnectionSchema,
   DataDictionary,
 } from "../types/connection";
-
-const inputClass =
-  "w-full rounded-lg border border-border bg-surface-nested px-2.5 py-1.5 text-[13px] text-text-primary outline-none placeholder:text-text-faint focus:border-border-strong";
-
-const labelClass = "mb-1 block text-xs text-text-muted";
+import { Button } from "../components/ui/button";
+import { Input } from "../components/ui/input";
+import { Label } from "../components/ui/label";
+import { Textarea } from "../components/ui/textarea";
 
 export function DataView() {
   const { connections, dataConnectionId } = useAppState();
@@ -109,14 +108,14 @@ function ConnectionDetail({ connection }: { connection: Connection }) {
             {connection.username}
           </p>
         </div>
-        <button
+        <Button
           type="button"
+          variant="secondary"
           onClick={loadSchema}
           disabled={loading}
-          className="rounded-lg border border-border px-3 py-1.5 text-[13px] text-text-muted hover:bg-surface-hover disabled:opacity-50"
         >
           {loading ? "Loading…" : schema ? "Reload schema" : "Load schema"}
-        </button>
+        </Button>
       </div>
 
       {schema && (
@@ -150,14 +149,13 @@ function ConnectionDetail({ connection }: { connection: Connection }) {
           <h3 className="text-sm font-semibold text-text-primary">
             Data dictionary
           </h3>
-          <button
+          <Button
             type="button"
             onClick={save}
             disabled={connBusy}
-            className="rounded-lg bg-accent px-3 py-1.5 text-[13px] font-semibold text-accent-contrast hover:bg-accent-hover disabled:opacity-50"
           >
             {connBusy ? "Saving…" : saved ? "Saved" : "Save dictionary"}
-          </button>
+          </Button>
         </div>
 
         {schema ? (
@@ -174,25 +172,23 @@ function ConnectionDetail({ connection }: { connection: Connection }) {
                         {col.name}{" "}
                         <span className="text-text-faint">{col.type}</span>
                       </span>
-                      <input
+                      <Input
                         value={tbl(t.name).columns?.[col.name] ?? ""}
                         onChange={(e) =>
                           setColumn(t.name, col.name, e.target.value)
                         }
                         placeholder="meaning…"
-                        className="w-full rounded-lg border border-border bg-surface-nested px-2 py-1 text-[12px] text-text-primary outline-none focus:border-border-strong"
+                        className="px-2 py-1 text-[12px]"
                       />
                     </div>
                   ))}
                 </div>
-                <label className="mb-1 block text-xs text-text-muted">
-                  Table note
-                </label>
-                <input
+                <Label>Table note</Label>
+                <Input
                   value={tbl(t.name).comment ?? ""}
                   onChange={(e) => setComment(t.name, e.target.value)}
                   placeholder="What this table holds…"
-                  className={`${inputClass} text-[12px]`}
+                  className="text-[12px]"
                 />
               </div>
             ))}
@@ -205,24 +201,25 @@ function ConnectionDetail({ connection }: { connection: Connection }) {
 
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className={labelClass}>
-              Relations (one per line, e.g. <code>orders.customer_id -&gt; customers.id</code>)
-            </label>
-            <textarea
+            <Label>
+              Relations (one per line, e.g.{" "}
+              <code>orders.customer_id -&gt; customers.id</code>)
+            </Label>
+            <Textarea
               value={(dictionary.relations ?? []).join("\n")}
               onChange={(e) => setRelations(e.target.value)}
               rows={3}
-              className={`${inputClass} resize-y font-mono`}
+              className="font-mono"
               placeholder="orders.customer_id -> customers.id"
             />
           </div>
           <div>
-            <label className={labelClass}>Business metrics (one per line)</label>
-            <textarea
+            <Label>Business metrics (one per line)</Label>
+            <Textarea
               value={(dictionary.metrics ?? []).join("\n")}
               onChange={(e) => setMetrics(e.target.value)}
               rows={3}
-              className={`${inputClass} resize-y font-mono`}
+              className="font-mono"
               placeholder="revenue = SUM(amount) WHERE status != 'refunded'"
             />
           </div>
@@ -261,16 +258,18 @@ function TableCard({
     <div className="rounded-lg border border-border p-3">
       <div className="mb-1 flex items-center justify-between">
         <span className="text-[13px] font-semibold text-text-primary">{table}</span>
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="sm"
           onClick={() => {
             setOpen((o) => !o);
             if (!open && !preview) loadPreview();
           }}
-          className="text-[12px] text-accent hover:underline"
+          className="text-accent hover:underline"
         >
           {open ? "Hide" : `Preview 5 rows${preview ? " (loaded)" : ""}`}
-        </button>
+        </Button>
       </div>
       <div className="font-mono text-[11px] text-text-muted">
         {columns.map((c) => c.name).join(", ")}

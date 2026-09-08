@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { useAppState } from "../context/AppState";
 import type { NewConnectionInput } from "../types/connection";
+import { Button } from "../components/ui/button";
+import { Input } from "../components/ui/input";
+import { Label } from "../components/ui/label";
+import { SelectListRow } from "../components/ui/select-list";
 
 const EMPTY: NewConnectionInput = {
   name: "",
@@ -27,13 +31,13 @@ export function DataSidebar() {
         <span className="text-xs uppercase tracking-wide text-text-muted">
           Databases
         </span>
-        <button
+        <Button
           type="button"
+          size="sm"
           onClick={() => setShowNew((s) => !s)}
-          className="rounded-lg bg-accent px-2 py-1 text-[12px] font-semibold text-accent-contrast transition hover:bg-accent-hover"
         >
           {showNew ? "Close" : "New"}
-        </button>
+        </Button>
       </div>
 
       <div className="flex-1 space-y-1.5 overflow-y-auto p-3">
@@ -52,21 +56,17 @@ export function DataSidebar() {
         )}
 
         {connections.map((c) => (
-          <button
+          <SelectListRow
             key={c.id}
-            type="button"
+            variant="card"
+            highlighted={c.id === dataConnectionId}
             onClick={() => selectDataConnection(c.id)}
-            className={`w-full rounded-lg border px-3 py-2 text-left text-[13px] transition ${
-              c.id === dataConnectionId
-                ? "border-border-strong bg-surface-raised text-text-primary"
-                : "border-transparent text-text-muted hover:bg-surface-hover hover:text-text-primary"
-            }`}
           >
             <div className="font-semibold text-text-primary">{c.name}</div>
-            <div className="truncate text-[11px]">
+            <div className="truncate text-[11px] text-text-muted">
               {c.host}:{c.port}/{c.database_name}
             </div>
-          </button>
+          </SelectListRow>
         ))}
       </div>
     </aside>
@@ -96,80 +96,77 @@ function ConnectionForm({ onCreate }: { onCreate: () => void }) {
     }
   };
 
-  const inputClass =
-    "w-full rounded-lg border border-border bg-surface-nested px-2 py-1 text-[12px] text-text-primary outline-none placeholder:text-text-faint focus:border-border-strong";
-
   return (
     <div className="space-y-2">
       <div>
-        <label className="mb-0.5 block text-[11px] text-text-muted">Name</label>
-        <input
+        <Label>Name</Label>
+        <Input
           value={form.name}
           onChange={(e) => set("name", e.target.value)}
           placeholder="sales-demo"
-          className={inputClass}
+          className="px-2 py-1 text-[12px]"
         />
       </div>
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label className="mb-0.5 block text-[11px] text-text-muted">Host</label>
-          <input
+          <Label>Host</Label>
+          <Input
             value={form.host}
             onChange={(e) => set("host", e.target.value)}
             placeholder="127.0.0.1"
-            className={inputClass}
+            className="px-2 py-1 text-[12px]"
           />
         </div>
         <div>
-          <label className="mb-0.5 block text-[11px] text-text-muted">Port</label>
-          <input
+          <Label>Port</Label>
+          <Input
             type="number"
             value={form.port}
             onChange={(e) => set("port", Number(e.target.value))}
-            className={inputClass}
+            className="px-2 py-1 text-[12px]"
           />
         </div>
       </div>
       <div>
-        <label className="mb-0.5 block text-[11px] text-text-muted">Database</label>
-        <input
+        <Label>Database</Label>
+        <Input
           value={form.database_name}
           onChange={(e) => set("database_name", e.target.value)}
           placeholder="shop"
-          className={inputClass}
+          className="px-2 py-1 text-[12px]"
         />
       </div>
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <label className="mb-0.5 block text-[11px] text-text-muted">Username</label>
-          <input
+          <Label>Username</Label>
+          <Input
             value={form.username}
             onChange={(e) => set("username", e.target.value)}
             placeholder="reader"
-            className={inputClass}
+            className="px-2 py-1 text-[12px]"
           />
         </div>
         <div>
-          <label className="mb-0.5 block text-[11px] text-text-muted">Password</label>
-          <input
+          <Label>Password</Label>
+          <Input
             type="password"
             value={form.password}
             onChange={(e) => set("password", e.target.value)}
-            className={inputClass}
+            className="px-2 py-1 text-[12px]"
           />
         </div>
       </div>
 
       {formError && <p className="text-[11px] text-danger">{formError}</p>}
 
-      <button
+      <Button
         type="button"
         onClick={submit}
         disabled={connBusy}
-        className="w-full rounded-lg bg-accent px-3 py-1.5 text-[12px] font-semibold text-accent-contrast hover:bg-accent-hover disabled:opacity-50"
+        className="w-full"
       >
         {connBusy ? "Adding…" : "Add connection"}
-      </button>
+      </Button>
     </div>
   );
 }

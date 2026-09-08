@@ -7,6 +7,7 @@ import { DataView } from "./components/DataView";
 import { ThemeToggle } from "./components/ThemeToggle";
 import { WidgetEditPanel } from "./components/WidgetEditPanel";
 import { getAccent } from "./theme/dashboardAccents";
+import { Button } from "./components/ui/button";
 
 const VIEWS = [
   {
@@ -51,7 +52,7 @@ const VIEWS = [
 ] as const;
 
 function Workspace() {
-  const { widgets, onLayoutChange, theme, drawer, view, setView } = useAppState();
+  const { widgets, onLayoutChange, theme, view, setView } = useAppState();
   const accent = getAccent(theme);
 
   return (
@@ -64,19 +65,21 @@ function Workspace() {
           </h1>
           <nav className="ml-2 flex items-center gap-1 rounded-xl bg-surface-nested p-1">
             {VIEWS.map((v) => (
-              <button
+              <Button
                 key={v.id}
                 type="button"
+                size="sm"
+                variant="ghost"
                 onClick={() => setView(v.id)}
-                className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-[13px] font-semibold transition ${
+                className={
                   view === v.id
                     ? "bg-accent-soft text-accent ring-1 ring-border-strong"
-                    : "text-text-muted hover:bg-surface-hover hover:text-text-primary"
-                }`}
+                    : "text-text-muted hover:text-text-primary"
+                }
               >
                 {v.icon}
                 {v.label}
-              </button>
+              </Button>
             ))}
           </nav>
         </div>
@@ -107,7 +110,7 @@ function Workspace() {
           )}
         </main>
       </div>
-      {view === "canvas" && drawer && <WidgetEditPanel />}
+      <WidgetEditPanel />
     </div>
   );
 }
