@@ -6,8 +6,14 @@ import type { WidgetSpec } from "../types/widget";
 import { WidgetRenderer } from "../widgets/WidgetRenderer";
 
 const PORTRAIT_QUERY = "(max-width: 767px)";
+/**
+ * The public (render-only) canvas is a fixed-natural-width stage that is
+ * centered on the viewport, so wide screens show balanced side gutters rather
+ * than edge-to-edge content. It only scales DOWN when the viewport is narrower
+ * than the cap, so laptop and monitor layouts both keep left/right margins.
+ */
+const PUBLIC_CANVAS_WIDTH = 1280;
 const REFERENCE_WIDTH = 1440;
-const MAX_SCALE = 1.5;
 
 const rowHeight = 60;
 const margin: [number, number] = [16, 16];
@@ -157,20 +163,19 @@ function StaticScaledGrid({ widgets }: { widgets: WidgetSpec[] }) {
     maxBottom * rowHeight +
     Math.max(0, maxBottom - 1) * margin[1] +
     margin[1] * 2;
-  const scale = Math.min(
-    MAX_SCALE,
-    Math.max(0.3, containerWidth / REFERENCE_WIDTH),
-  );
+  // Scale the natural canvas down only when the viewport can't hold it at
+  // full width; never scale it up, so both laptops and monitors keep margins.
+  const scale = Math.min(1, containerWidth / PUBLIC_CANVAS_WIDTH);
 
   return (
-    <div ref={containerRef} className="h-full w-full overflow-auto">
+    <div ref={containerRef} className="flex h-full w-full justify-center overflow-auto p-6">
       <div
-        className="mx-auto"
-        style={{ width: REFERENCE_WIDTH * scale, height: gridHeight * scale }}
+        className="shrink-0"
+        style={{ width: PUBLIC_CANVAS_WIDTH * scale, height: gridHeight * scale }}
       >
         <div
           style={{
-            width: REFERENCE_WIDTH,
+            width: PUBLIC_CANVAS_WIDTH,
             height: gridHeight,
             transform: `scale(${scale})`,
             transformOrigin: "top left",
@@ -179,7 +184,7 @@ function StaticScaledGrid({ widgets }: { widgets: WidgetSpec[] }) {
           <RGL
             className="layout"
             layout={layout}
-            width={REFERENCE_WIDTH}
+            width={PUBLIC_CANVAS_WIDTH}
             cols={12}
             rowHeight={rowHeight}
             margin={margin}
