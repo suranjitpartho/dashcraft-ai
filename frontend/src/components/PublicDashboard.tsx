@@ -102,7 +102,7 @@ const [filterValues, setFilterValues] = useState<FilterValues>({});
 
   if (notFound) {
     return (
-      <div className="flex h-screen items-center justify-center bg-canvas text-text-muted">
+      <div className="flex h-screen items-center justify-center bg-muted text-muted-foreground">
         Dashboard not found.
       </div>
     );
@@ -110,19 +110,19 @@ const [filterValues, setFilterValues] = useState<FilterValues>({});
 
   if (!meta) {
     return (
-      <div className="flex h-screen items-center justify-center bg-canvas text-text-muted">
+      <div className="flex h-screen items-center justify-center bg-muted text-muted-foreground">
         Loading…
       </div>
     );
   }
 
   return (
-    <div className="flex h-screen flex-col bg-canvas">
+    <div className="flex h-screen flex-col bg-muted">
       <header
-        className="flex shrink-0 items-center justify-between border-b border-border bg-surface px-6 py-3"
+        className="flex shrink-0 items-center justify-between border-b border-border bg-background px-6 py-3"
         style={{ ["--dashboard-accent" as string]: accent }}
       >
-        <h1 className="text-lg font-normal uppercase tracking-tight text-text-primary">
+        <h1 className="text-lg font-normal uppercase tracking-tight text-foreground">
           {meta.name}
         </h1>
         <div className="flex items-center gap-3">

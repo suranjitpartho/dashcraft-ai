@@ -14,7 +14,7 @@ export function DashboardCanvas({
       interactive
       onLayoutChange={onLayoutChange}
       empty={
-        <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-border bg-surface-raised text-text-muted">
+        <div className="flex h-64 items-center justify-center rounded-xl border border-dashed border-border bg-card text-muted-foreground">
           Ask the sidebar to add your first chart.
         </div>
       }

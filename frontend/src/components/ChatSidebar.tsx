@@ -44,12 +44,12 @@ export function ChatSidebar() {
   const feedback = (text: string) => pushAssistant(text);
 
   return (
-    <aside className="flex h-full w-72 flex-col border-r border-border bg-surface">
+    <aside className="flex h-full w-72 flex-col border-r border-border bg-background">
       <div className="flex-1 space-y-3 overflow-y-auto p-3">
         {messages.length === 0 && (
-          <p className="text-[13px] text-text-muted">
+          <p className="text-sm text-muted-foreground">
             Ask for a chart, e.g. “Show total revenue per month.” Type{" "}
-            <span className="font-semibold text-accent">/</span> for commands.
+            <span className="font-semibold text-primary">/</span> for commands.
           </p>
         )}
         {messages.map((m, i) => (

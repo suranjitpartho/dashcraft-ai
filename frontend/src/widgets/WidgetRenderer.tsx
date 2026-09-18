@@ -5,7 +5,7 @@ import type { WidgetSpec } from "../types/widget";
 const C = {
   grid: "var(--chart-grid)",
   axis: "var(--chart-axis)",
-  legend: "var(--text-muted)",
+  legend: "var(--muted-foreground)",
   tooltipBg: "var(--chart-tooltip-bg)",
   tooltipBorder: "var(--chart-tooltip-border)",
 };
@@ -63,7 +63,7 @@ function ChartTooltip({
       }}
     >
       {label != null && String(label).length > 0 && (
-        <div className="mb-1.5 border-b pb-1 text-[11px] font-semibold uppercase tracking-wider text-text-muted">
+        <div className="mb-1.5 border-b pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
           {String(label)}
         </div>
       )}
@@ -72,14 +72,14 @@ function ChartTooltip({
           key={i}
           className="flex items-center justify-between gap-6 py-0.5"
         >
-          <span className="flex items-center gap-1.5 text-text-muted">
+          <span className="flex items-center gap-1.5 text-muted-foreground">
             <span
               className="h-2 w-2 shrink-0 rounded-full"
-              style={{ background: entry.color ?? "var(--border-strong)" }}
+              style={{ background: entry.color ?? "var(--border)" }}
             />
             <span className="text-xs">{String(entry.name ?? "")}</span>
           </span>
-          <span className="text-xs font-medium tabular-nums text-text-primary">
+          <span className="text-xs font-medium tabular-nums text-foreground">
             {formatValue(entry.value)}
           </span>
         </div>
@@ -114,8 +114,8 @@ export interface WidgetData {
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="flex h-full flex-col rounded-lg bg-surface-raised p-3">
-      <h3 className="mb-2 text-sm font-semibold text-text-primary">{title}</h3>
+    <div className="flex h-full flex-col rounded-lg bg-card p-3">
+      <h3 className="mb-2 text-sm font-semibold text-foreground">{title}</h3>
       <div className="min-h-0 flex-1">{children}</div>
     </div>
   );
@@ -208,8 +208,8 @@ function TableWidget({ data }: { data: Record<string, unknown>[] }) {
   const columns = data.length ? Object.keys(data[0]) : [];
   return (
     <div className="h-full overflow-auto rounded-lg">
-      <table className="w-full text-sm text-text-primary">
-        <thead className="sticky top-0 bg-surface-nested text-left">
+      <table className="w-full text-sm text-foreground">
+        <thead className="sticky top-0 bg-muted text-left">
           <tr>
             {columns.map((col) => (
               <th key={col} className="border-b-2 px-3 py-2 font-semibold capitalize" style={{ borderColor: "var(--dashboard-accent)" }}>{col}</th>
@@ -218,7 +218,7 @@ function TableWidget({ data }: { data: Record<string, unknown>[] }) {
         </thead>
         <tbody>
           {data.map((row, i) => (
-            <tr key={i} className="odd:bg-surface-nested">
+            <tr key={i} className="odd:bg-muted">
               {columns.map((col) => (
                 <td key={col} className="px-3 py-1.5">{formatValue(row[col])}</td>
               ))}
@@ -242,7 +242,7 @@ function StatWidget({ widget, data }: { widget: WidgetSpec; data: Record<string,
       >
         {formatValue(value) || "—"}
       </div>
-      <div className="mt-1 text-sm text-text-muted">{String(data[0]?.[XAxisKey(widget)] ?? valueKey)}</div>
+      <div className="mt-1 text-sm text-muted-foreground">{String(data[0]?.[XAxisKey(widget)] ?? valueKey)}</div>
     </div>
   );
 }

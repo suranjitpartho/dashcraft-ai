@@ -65,27 +65,29 @@ export function FilterBar({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label="Dashboard filters"
-          className="relative border border-border bg-surface-raised text-text-muted hover:text-text-primary"
-        >
-          <SlidersHorizontal className="h-4 w-4" />
-          {activeCount > 0 && (
-            <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-accent-contrast">
-              {activeCount}
-            </span>
-          )}
-        </Button>
-      </PopoverTrigger>
+      <PopoverTrigger
+        render={
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Dashboard filters"
+            className="relative border border-border text-muted-foreground hover:text-foreground"
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+            {activeCount > 0 && (
+              <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
+                {activeCount}
+              </span>
+            )}
+          </Button>
+        }
+      />
       <PopoverContent align="end" sideOffset={8} className="w-[21rem] p-4">
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <SlidersHorizontal className="h-4 w-4 text-accent" />
-            <span className="text-[13px] font-semibold uppercase tracking-wide text-text-primary">
+            <SlidersHorizontal className="h-4 w-4 text-primary" />
+            <span className="text-sm font-semibold uppercase tracking-wide text-foreground">
               Filters
             </span>
           </div>
@@ -95,7 +97,7 @@ export function FilterBar({
             size="sm"
             disabled={activeCount === 0}
             onClick={onClearAll}
-            className="h-7 text-[12px] text-accent hover:text-accent"
+            className="h-7 text-xs text-primary"
           >
             Clear all
           </Button>
@@ -196,7 +198,7 @@ function FilterSlicer({
 
 function FilterLabel({ label }: { label: string }) {
   return (
-    <div className="mb-1 truncate text-[11px] font-medium uppercase tracking-wide text-text-muted">
+    <div className="mb-1 truncate text-xs font-medium uppercase tracking-wide text-muted-foreground">
       {label}
     </div>
   );
@@ -224,10 +226,13 @@ function RangeSlicer({
         max={max}
         step={1}
         value={current}
-        onValueChange={(v) => onChange([v[0], v[1]])}
+        onValueChange={(v) => {
+          const next = Array.isArray(v) ? v : [v, v];
+          onChange([next[0], next[1]]);
+        }}
         className="py-1"
       />
-      <div className="mt-1 flex justify-between text-[11px] text-text-faint">
+      <div className="mt-1 flex justify-between text-xs text-muted-foreground">
         <span>{current[0]}</span>
         <span>{current[1]}</span>
       </div>

@@ -98,7 +98,7 @@ function EditableGrid({
         {widgets.map((widget) => (
           <div key={widget.id} className="relative h-full">
             <div className="drag-handle absolute left-1/2 top-0 z-10 h-5 w-5 -translate-x-1/2 cursor-move">
-              <span className="mt-[3px] block h-[2px] w-[8px] bg-border-strong" />
+              <span className="mt-[3px] block h-[2px] w-[8px] bg-foreground/30" />
             </div>
             <div
               style={

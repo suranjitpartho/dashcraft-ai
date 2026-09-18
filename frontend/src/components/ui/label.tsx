@@ -1,14 +1,19 @@
-import * as React from "react";
+"use client"
 
-export interface LabelProps extends React.LabelHTMLAttributes<HTMLLabelElement> {}
+import * as React from "react"
+import { cn } from "cn"
 
-export const Label = React.forwardRef<HTMLLabelElement, LabelProps>(
-  ({ className = "", ...props }, ref) => (
+function Label({ className, ...props }: React.ComponentProps<"label">) {
+  return (
     <label
-      ref={ref}
-      className={`mb-1 block text-xs text-text-muted ${className}`}
+      data-slot="label"
+      className={cn(
+        "flex items-center gap-2 mb-1.5 text-sm leading-none font-medium select-none group-data-[disabled=true]:pointer-events-none group-data-[disabled=true]:opacity-50 peer-disabled:cursor-not-allowed peer-disabled:opacity-50",
+        className
+      )}
       {...props}
     />
-  ),
-);
-Label.displayName = "Label";
+  )
+}
+
+export { Label }
