@@ -87,12 +87,13 @@ export function runQuery(
 export function getFilterOptions(
   id: number,
   column: string,
-): Promise<{ values: string[] }> {
-  return request<{ values: string[] }>(
+  kind: "options" | "range" = "options",
+): Promise<{ values: string[]; min?: number | null; max?: number | null }> {
+  return request<{ values: string[]; min?: number | null; max?: number | null }>(
     `/connections/${id}/filter-options`,
     {
       method: "POST",
-      body: JSON.stringify({ column }),
+      body: JSON.stringify({ column, kind }),
     },
   );
 }

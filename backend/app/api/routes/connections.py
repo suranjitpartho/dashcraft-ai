@@ -53,6 +53,7 @@ class QueryPayload(BaseModel):
 class FilterOptionsPayload(BaseModel):
     column: str  # "table.column" fully-qualified
     max_options: int = 100
+    kind: str = "options"  # "options" (distinct values) | "range" (min/max)
 
 
 class FilteredQueryPayload(BaseModel):
@@ -285,6 +286,17 @@ def _valid_identifier(name: str) -> bool:
     return bool(name) and all(ch.isalnum() or ch in "_$" for ch in name)
 
 
+def _num(row: dict[str, Any] | None, name: str) -> int | float | None:
+    """Read a numeric value from a result row case-insensitively."""
+    if not row:
+        return None
+    lower = {k.lower(): v for k, v in row.items()}
+    value = lower.get(name.lower())
+    if value is None:
+        return None
+    return int(value) if isinstance(value, int) else float(value)
+
+
 @router.post("/{connection_id}/filter-options")
 async def filter_options(
     connection_id: int,
@@ -314,6 +326,17 @@ async def filter_options(
     )
     try:
         await connector.connect()
+        if payload.kind == "range":
+            rows = await connector.execute_query(
+                f"SELECT MIN(`{column}`) AS min_value, "
+                f"MAX(`{column}`) AS max_value FROM `{table}`",
+                limit=1,
+            )
+            return {
+                "values": [],
+                "min": _num(rows[0], "min_value") if rows else None,
+                "max": _num(rows[0], "max_value") if rows else None,
+            }
         rows = await connector.execute_query(
             f"SELECT DISTINCT `{column}` AS value "
             f"FROM `{table}` ORDER BY `{column}` LIMIT {limit}",

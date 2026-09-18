@@ -33,6 +33,7 @@ export function FilterBar({
 }: FilterBarProps) {
   const [open, setOpen] = useState(false);
   const [options, setOptions] = useState<Record<string, string[]>>({});
+  const [bounds, setBounds] = useState<Record<string, { min: number; max: number }>>({});
 
   const activeCount = useMemo(
     () => filters.filter((f) => (values[f.id] ?? []).length > 0).length,
@@ -41,20 +42,38 @@ export function FilterBar({
 
   const loadOptions = useCallback(
     async (filter: FilterSpec) => {
-      if (filter.type !== "multi" || connectionId == null || options[filter.column]) {
-        return;
-      }
-      try {
-        const res = await getFilterOptions(connectionId, filter.column);
-        setOptions((prev) => ({ ...prev, [filter.column]: res.values }));
-      } catch {
-        setOptions((prev) => ({ ...prev, [filter.column]: [] }));
+      if (connectionId == null) return;
+      if (filter.type === "multi") {
+        if (options[filter.column]) return;
+        try {
+          const res = await getFilterOptions(connectionId, filter.column);
+          setOptions((prev) => ({ ...prev, [filter.column]: res.values }));
+        } catch {
+          setOptions((prev) => ({ ...prev, [filter.column]: [] }));
+        }
+      } else if (filter.type === "range") {
+        if (bounds[filter.column]) return;
+        try {
+          const res = await getFilterOptions(connectionId, filter.column, "range");
+          if (
+            typeof res.min === "number" &&
+            typeof res.max === "number" &&
+            res.min <= res.max
+          ) {
+            setBounds((prev) => ({
+              ...prev,
+              [filter.column]: { min: res.min as number, max: res.max as number },
+            }));
+          }
+        } catch {
+          // keep empty bounds → slider falls back to placeholder range
+        }
       }
     },
-    [connectionId, options],
+    [connectionId, options, bounds],
   );
 
-  // Fetch options for multi slicers when the panel opens.
+  // Fetch options/bounds for slicers when the panel opens.
   useEffect(() => {
     if (open) {
       filters.forEach(loadOptions);
@@ -108,6 +127,7 @@ export function FilterBar({
             filter={filter}
             value={(values[filter.id] ?? []) as (string | number)[]}
             options={options[filter.column] ?? []}
+            bounds={bounds[filter.column]}
             onChange={(v) => onChange(filter.id, v)}
           />
         ))}
@@ -120,11 +140,13 @@ function FilterSlicer({
   filter,
   value,
   options,
+  bounds,
   onChange,
 }: {
   filter: FilterSpec;
   value: (string | number)[];
   options: string[];
+  bounds?: { min: number; max: number };
   onChange: (value: (string | number)[]) => void;
 }) {
   const label = filter.label || unqualified(filter.column);
@@ -187,11 +209,11 @@ function FilterSlicer({
     );
   }
 
-  // numeric range: slider with two thumbs from min..max (inferred from values)
+  // numeric range: slider with two thumbs spanning the column's min..max
   return (
     <div className="mb-3 last:mb-0">
       <FilterLabel label={label} />
-      <RangeSlicer value={value} onChange={onChange} />
+      <RangeSlicer value={value} onChange={onChange} bounds={bounds} />
     </div>
   );
 }
@@ -207,24 +229,25 @@ function FilterLabel({ label }: { label: string }) {
 function RangeSlicer({
   value,
   onChange,
+  bounds,
 }: {
   value: (string | number)[];
   onChange: (value: (string | number)[]) => void;
+  bounds?: { min: number; max: number };
 }) {
-  const min = 0;
-  const max = 100;
+  const min = bounds?.min ?? 0;
+  const max = bounds?.max ?? 100;
+  const step = bounds ? stepForRange(min, max) : 1;
   const current: [number, number] =
     value.length >= 2 && typeof value[0] === "number" && typeof value[1] === "number"
-      ? [(value[0] as number) ?? min, (value[1] as number) ?? max]
-      : value.length === 1 && typeof value[0] === "number"
-        ? [value[0] as number, max]
-        : [min, max];
+      ? [Math.max(min, Math.min(max, value[0])), Math.max(min, Math.min(max, value[1]))]
+      : [min, max];
   return (
     <div className="pt-2">
       <Slider
         min={min}
         max={max}
-        step={1}
+        step={step}
         value={current}
         onValueChange={(v) => {
           const next = Array.isArray(v) ? v : [v, v];
@@ -233,11 +256,26 @@ function RangeSlicer({
         className="py-1"
       />
       <div className="mt-1 flex justify-between text-xs text-muted-foreground">
-        <span>{current[0]}</span>
-        <span>{current[1]}</span>
+        <span>{formatBound(current[0])}</span>
+        <span>{formatBound(current[1])}</span>
       </div>
     </div>
   );
+}
+
+function stepForRange(min: number, max: number): number {
+  const span = max - min;
+  if (span <= 10) return 1;
+  if (span <= 100) return 1;
+  if (span <= 1_000) return 10;
+  if (span <= 10_000) return 100;
+  if (span <= 100_000) return 1_000;
+  if (span <= 1_000_000) return 10_000;
+  return 100_000;
+}
+
+function formatBound(value: number): string {
+  return Number.isInteger(value) ? value.toLocaleString() : value.toPrecision(4);
 }
 
 function unqualified(column: string): string {

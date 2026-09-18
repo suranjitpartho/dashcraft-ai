@@ -21,11 +21,19 @@ import {
 import { getConnectionSchema } from "../api/client";
 import type { FilterType } from "../types/filter";
 
+const NUMERIC_TYPES = [
+  "tinyint", "smallint", "mediumint", "int", "integer", "bigint",
+  "decimal", "numeric", "float", "double", "real", "year",
+];
+
 /** Map a column's SQL type to the slicer control best suited to it. */
 function inferFilterType(sqlType: string): FilterType {
   const t = sqlType.toLowerCase();
-  if (["date", "datetime", "timestamp", "time", "year"].includes(t)) {
+  if (["date", "datetime", "timestamp", "time"].includes(t)) {
     return "date";
+  }
+  if (NUMERIC_TYPES.includes(t)) {
+    return "range";
   }
   return "multi";
 }
