@@ -16,6 +16,7 @@ class DashboardPayload(BaseModel):
     name: str | None = None
     theme: str | None = None
     widgets: list[dict[str, Any]] | None = None
+    filters: list[dict[str, Any]] | None = None
     connection_id: int | None = None
 
 
@@ -24,6 +25,7 @@ class DashboardRead(BaseModel):
     name: str
     theme: str
     widgets: list[dict[str, Any]]
+    filters: list[dict[str, Any]]
     updated_at: str
     connection_id: int | None
     slug: str | None
@@ -36,6 +38,7 @@ def _to_read(dashboard: Dashboard) -> DashboardRead:
         name=dashboard.name,
         theme=dashboard.theme,
         widgets=dashboard.widgets,
+        filters=dashboard.filters or [],
         updated_at=dashboard.updated_at.isoformat(),
         connection_id=dashboard.connection_id,
         slug=dashboard.slug,
@@ -69,6 +72,7 @@ def create_dashboard(
         name=payload.name or "Main Dashboard",
         theme=payload.theme or "indigo",
         widgets=payload.widgets or [],
+        filters=payload.filters or [],
         connection_id=payload.connection_id,
     )
     session.add(dashboard)
@@ -110,6 +114,8 @@ def update_dashboard(
         dashboard.theme = payload.theme
     if payload.widgets is not None:
         dashboard.widgets = payload.widgets
+    if payload.filters is not None:
+        dashboard.filters = payload.filters
     if payload.connection_id is not None:
         dashboard.connection_id = payload.connection_id
     session.add(dashboard)

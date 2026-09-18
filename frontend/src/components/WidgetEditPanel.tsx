@@ -3,14 +3,15 @@ import { useAppState } from "../context/AppState";
 import { DASHBOARD_ACCENTS, getAccent } from "../theme/dashboardAccents";
 import type { WidgetType, WidgetSpec } from "../types/widget";
 import { Button } from "../components/ui/button";
-import {
-  Dialog,
-  DialogCloseButton,
-  DialogContent,
-  DialogTitle,
-} from "../components/ui/dialog";
 import { Input } from "../components/ui/input";
 import { Label } from "../components/ui/label";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "../components/ui/sheet";
 import { Textarea } from "../components/ui/textarea";
 
 const WIDGET_TYPES: WidgetType[] = ["bar", "line", "pie", "table", "stat"];
@@ -33,17 +34,21 @@ export function WidgetEditPanel() {
   const title = drawer ? (isWidgetMode ? "Edit widget" : "Dashboard theme") : "";
 
   return (
-    <Dialog
+    <Sheet
       open={drawer !== null}
       onOpenChange={(open) => {
         if (!open) closeDrawer();
       }}
     >
-      <DialogContent side="right">
-        <div className="mb-3 flex items-center justify-between">
-          <DialogTitle>{title}</DialogTitle>
-          <DialogCloseButton />
-        </div>
+      <SheetContent side="right" showCloseButton className="w-full p-6 sm:max-w-md">
+        <SheetHeader className="p-0">
+          <SheetTitle>{title}</SheetTitle>
+          <SheetDescription>
+            {isWidgetMode
+              ? "Adjust the widget's rendering and query."
+              : "All charts on this dashboard follow this accent."}
+          </SheetDescription>
+        </SheetHeader>
 
         {drawer?.mode === "widget" ? (
           <WidgetForm
@@ -55,8 +60,8 @@ export function WidgetEditPanel() {
         ) : drawer?.mode === "theme" ? (
           <ThemeForm theme={theme} setTheme={setTheme} />
         ) : null}
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }
 
@@ -81,7 +86,7 @@ function WidgetForm({
   const [sql, setSql] = useState(widget?.sql ?? "");
 
   if (!widget) {
-    return <p className="text-sm text-text-muted">Widget no longer exists.</p>;
+    return <p className="text-sm text-muted-foreground">Widget no longer exists.</p>;
   }
 
   const dataKeys = (widget.data?.[0] ? Object.keys(widget.data[0]) : []).filter(
@@ -123,7 +128,7 @@ function WidgetForm({
               key={t}
               type="button"
               size="sm"
-              variant={type === t ? "primary" : "secondary"}
+              variant={type === t ? "default" : "secondary"}
               onClick={() => setType(t)}
               className="capitalize"
             >
@@ -178,11 +183,7 @@ function WidgetForm({
       </div>
 
       <div className="flex gap-2 pt-2">
-        <Button
-          type="button"
-          onClick={save}
-          className="flex-1"
-        >
+        <Button type="button" onClick={save} className="flex-1">
           Save
         </Button>
         <Button type="button" variant="secondary" onClick={onClose}>
@@ -203,7 +204,7 @@ function ThemeForm({
   const current = getAccent(theme);
   return (
     <div>
-      <p className="mb-3 text-[13px] text-text-muted">
+      <p className="mb-3 text-sm text-muted-foreground">
         Pick an accent. All charts on this dashboard follow it — no per-widget
         color picking.
       </p>
@@ -223,7 +224,7 @@ function ThemeForm({
                 className="h-4 w-4 shrink-0 rounded-full"
                 style={accentStyle(acc.accent)}
               />
-              <span className="truncate text-text-primary">{acc.label}</span>
+              <span className="truncate text-foreground">{acc.label}</span>
             </Button>
           );
         })}

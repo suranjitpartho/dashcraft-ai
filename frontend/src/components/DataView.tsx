@@ -17,14 +17,14 @@ export function DataView() {
 
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6 p-6">
-      <h1 className="text-lg font-bold tracking-tight text-text-primary">
-        Data <span className="text-accent">Management</span>
+      <h1 className="text-lg font-bold tracking-tight text-foreground">
+        Data <span className="text-primary">Management</span>
       </h1>
 
       {selected ? (
         <ConnectionDetail key={selected.id} connection={selected} />
       ) : (
-        <p className="text-sm text-text-muted">
+        <p className="text-sm text-muted-foreground">
           Select a database from the sidebar to manage its schema and
           dictionary.
         </p>
@@ -100,10 +100,10 @@ function ConnectionDetail({ connection }: { connection: Connection }) {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-base font-bold text-text-primary">
+          <h2 className="text-base font-bold text-foreground">
             {connection.name}
           </h2>
-          <p className="text-xs text-text-muted">
+          <p className="text-xs text-muted-foreground">
             {connection.host}:{connection.port}/{connection.database_name} ·{" "}
             {connection.username}
           </p>
@@ -119,13 +119,13 @@ function ConnectionDetail({ connection }: { connection: Connection }) {
       </div>
 
       {schema && (
-        <div className="rounded-xl border border-border bg-surface-raised p-4">
-          <h3 className="mb-3 text-sm font-semibold text-text-primary">
+        <div className="rounded-xl border border-border bg-card p-4">
+          <h3 className="mb-3 text-sm font-semibold text-foreground">
             Schema ({schema.tables.length} tables)
           </h3>
           {schema.foreign_keys.length > 0 && (
-            <div className="mb-3 rounded-lg bg-surface-nested p-2 text-[12px] text-text-muted">
-              <span className="font-semibold text-text-primary">
+            <div className="mb-3 rounded-lg bg-muted p-2 text-xs text-muted-foreground">
+              <span className="font-semibold text-foreground">
                 Detected relations:
               </span>{" "}
               {schema.foreign_keys.join("   ")}
@@ -144,9 +144,9 @@ function ConnectionDetail({ connection }: { connection: Connection }) {
         </div>
       )}
 
-      <div className="rounded-xl border border-border bg-surface-raised p-4">
+      <div className="rounded-xl border border-border bg-card p-4">
         <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-sm font-semibold text-text-primary">
+          <h3 className="text-sm font-semibold text-foreground">
             Data dictionary
           </h3>
           <Button
@@ -162,15 +162,15 @@ function ConnectionDetail({ connection }: { connection: Connection }) {
           <div className="space-y-4">
             {schema.tables.map((t) => (
               <div key={t.name} className="rounded-lg border border-border p-3">
-                <div className="mb-2 text-[13px] font-semibold text-text-primary">
+                <div className="mb-2 text-sm font-semibold text-foreground">
                   {t.name}
                 </div>
                 <div className="mb-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                   {t.columns.map((col) => (
                     <div key={col.name} className="flex items-center gap-2">
-                      <span className="w-40 shrink-0 truncate text-[12px] font-mono text-text-muted">
+                      <span className="w-40 shrink-0 truncate text-xs font-mono text-muted-foreground">
                         {col.name}{" "}
-                        <span className="text-text-faint">{col.type}</span>
+                        <span className="text-muted-foreground">{col.type}</span>
                       </span>
                       <Input
                         value={tbl(t.name).columns?.[col.name] ?? ""}
@@ -178,7 +178,7 @@ function ConnectionDetail({ connection }: { connection: Connection }) {
                           setColumn(t.name, col.name, e.target.value)
                         }
                         placeholder="meaning…"
-                        className="px-2 py-1 text-[12px]"
+                        className="px-2 py-1 text-xs"
                       />
                     </div>
                   ))}
@@ -188,13 +188,13 @@ function ConnectionDetail({ connection }: { connection: Connection }) {
                   value={tbl(t.name).comment ?? ""}
                   onChange={(e) => setComment(t.name, e.target.value)}
                   placeholder="What this table holds…"
-                  className="text-[12px]"
+                  className="text-xs"
                 />
               </div>
             ))}
           </div>
         ) : (
-          <p className="text-sm text-text-muted">
+          <p className="text-sm text-muted-foreground">
             Load the schema first to edit the dictionary.
           </p>
         )}
@@ -257,7 +257,7 @@ function TableCard({
   return (
     <div className="rounded-lg border border-border p-3">
       <div className="mb-1 flex items-center justify-between">
-        <span className="text-[13px] font-semibold text-text-primary">{table}</span>
+        <span className="text-sm font-semibold text-foreground">{table}</span>
         <Button
           type="button"
           variant="ghost"
@@ -266,22 +266,22 @@ function TableCard({
             setOpen((o) => !o);
             if (!open && !preview) loadPreview();
           }}
-          className="text-accent hover:underline"
+          className="text-primary hover:underline"
         >
           {open ? "Hide" : `Preview 5 rows${preview ? " (loaded)" : ""}`}
         </Button>
       </div>
-      <div className="font-mono text-[11px] text-text-muted">
+      <div className="font-mono text-xs text-muted-foreground">
         {columns.map((c) => c.name).join(", ")}
       </div>
       {open && (
         <div className="mt-2">
           {loading ? (
-            <p className="text-[12px] text-text-faint">Loading…</p>
+            <p className="text-xs text-muted-foreground">Loading…</p>
           ) : preview ? (
             <PreviewTable rows={preview} />
           ) : (
-            <p className="text-[12px] text-text-faint">No preview.</p>
+            <p className="text-xs text-muted-foreground">No preview.</p>
           )}
         </div>
       )}
@@ -291,15 +291,15 @@ function TableCard({
 
 function PreviewTable({ rows }: { rows: Record<string, unknown>[] }) {
   if (rows.length === 0)
-    return <p className="text-[12px] text-text-faint">(no rows)</p>;
+    return <p className="text-xs text-muted-foreground">(no rows)</p>;
   const keys = Object.keys(rows[0]);
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-left text-[11px]">
+      <table className="w-full text-left text-xs">
         <thead>
           <tr className="border-b border-border">
             {keys.map((k) => (
-              <th key={k} className="px-1.5 py-1 font-semibold text-text-muted">
+              <th key={k} className="px-1.5 py-1 font-semibold text-muted-foreground">
                 {k}
               </th>
             ))}
@@ -309,7 +309,7 @@ function PreviewTable({ rows }: { rows: Record<string, unknown>[] }) {
           {rows.map((row, i) => (
             <tr key={i} className="border-b border-border/50">
               {keys.map((k) => (
-                <td key={k} className="px-1.5 py-0.5 text-text-primary">
+                <td key={k} className="px-1.5 py-0.5 text-foreground">
                   {String(row[k] ?? "")}
                 </td>
               ))}

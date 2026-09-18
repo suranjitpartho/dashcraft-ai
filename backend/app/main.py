@@ -55,6 +55,12 @@ async def lifespan(app: FastAPI):
             )
             conn.execute(
                 sa_text(
+                    "ALTER TABLE dashboards "
+                    "ADD COLUMN IF NOT EXISTS filters JSON"
+                )
+            )
+            conn.execute(
+                sa_text(
                     "CREATE UNIQUE INDEX IF NOT EXISTS ix_dashboards_slug "
                     "ON dashboards (slug)"
                 )

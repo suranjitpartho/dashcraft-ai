@@ -108,3 +108,36 @@ def test_partial_update_does_not_wipe_widgets(client) -> None:
     reloaded = client.get(f"/dashboards/{DEFAULT_DASHBOARD_ID}")
     assert reloaded.status_code == 200
     assert reloaded.json()["widgets"] == [widget]
+
+
+def test_filters_persist_and_reload(client) -> None:
+    board = client.post("/dashboards", json={"name": "Filtered"}).json()
+    board_id = board["id"]
+    assert board["filters"] == []
+
+    filters = [
+        {
+            "id": "f-1",
+            "column": "sales.region",
+            "label": "Region",
+            "type": "multi",
+            "values": ["US"],
+        }
+    ]
+    put = client.put(f"/dashboards/{board_id}", json={"filters": filters})
+    assert put.status_code == 200
+    assert put.json()["filters"] == filters
+
+    reloaded = client.get(f"/dashboards/{board_id}")
+    assert reloaded.status_code == 200
+    assert reloaded.json()["filters"] == filters
+
+
+def test_partial_theme_update_preserves_filters(client) -> None:
+    board = client.post("/dashboards", json={"name": "Preserve"}).json()
+    board_id = board["id"]
+    filters = [{"id": "f-1", "column": "sales.region", "label": "Region", "type": "multi", "values": []}]
+    client.put(f"/dashboards/{board_id}", json={"filters": filters})
+    theme_only = client.put(f"/dashboards/{board_id}", json={"theme": "rose"})
+    assert theme_only.status_code == 200
+    assert theme_only.json()["filters"] == filters

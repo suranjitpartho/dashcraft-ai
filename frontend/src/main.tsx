@@ -13,7 +13,7 @@ initTheme(storageKey)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <TooltipProvider delayDuration={200}>
+    <TooltipProvider delay={200}>
       <ThemeProvider storageKey={storageKey}>
         {match ? <PublicDashboard key={match[1]} slug={match[1]} /> : <App />}
       </ThemeProvider>

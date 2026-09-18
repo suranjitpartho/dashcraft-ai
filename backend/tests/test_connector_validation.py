@@ -1,6 +1,13 @@
 import pytest
 
 from app.connectors.base import QueryRejectedError, ensure_limit, validate_read_only
+from app.connectors.mysql import bind_params
+
+
+def _escape(value):
+    if isinstance(value, str):
+        return "'" + value.replace("'", "''") + "'"
+    return repr(value)
 
 
 def test_accepts_plain_select() -> None:
@@ -67,3 +74,24 @@ def test_ensure_limit_respects_existing_limit() -> None:
 def test_ensure_limit_is_case_insensitive() -> None:
     query = "SELECT * FROM orders limit 5"
     assert ensure_limit(query, 25) == query
+
+
+def test_bind_params_preserves_literal_percent() -> None:
+    # DATE_FORMAT-style literal % must survive binding (regression: driver-side
+    # `query % args` formatting used to raise ValueError on the '%Y-%m' token).
+    sql = "SELECT DATE_FORMAT(d, '%Y-%m') AS m, COUNT(*) AS c FROM appointments WHERE status IN (%s) GROUP BY m LIMIT 100"
+    bound = bind_params(sql, ("Completed",), _escape)
+    assert "'%Y-%m'" in bound
+    assert "status IN ('Completed')" in bound
+
+
+def test_bind_params_escapes_values() -> None:
+    sql = "SELECT 1 FROM t WHERE name = %s"
+    assert bind_params(sql, ("O'Brien",), _escape) == (
+        "SELECT 1 FROM t WHERE name = 'O''Brien'"
+    )
+
+
+def test_bind_params_raises_on_count_mismatch() -> None:
+    with pytest.raises(ValueError):
+        bind_params("SELECT 1 FROM t WHERE a = %s AND b = %s", ("only-one",), _escape)

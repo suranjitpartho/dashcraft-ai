@@ -5,6 +5,7 @@ import { Button } from "../components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -52,33 +53,33 @@ export function DashboardSwitcher() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant="secondary"
-          size="sm"
-          className="h-8 max-w-60"
-          aria-label="Switch dashboard"
-        >
-          <span className="max-w-40 truncate font-semibold">
-            {activeDashboard?.name ?? "Dashboards"}
-          </span>
-          {isPublished && (
-            <span className="rounded bg-success-bg px-1.5 py-0.5 text-[10px] font-bold uppercase text-success">
-              Live
+      <DropdownMenuTrigger
+        render={
+          <Button
+            variant="secondary"
+            size="sm"
+            className="h-8 max-w-60"
+            aria-label="Switch dashboard"
+          >
+            <span className="max-w-40 truncate font-semibold">
+              {activeDashboard?.name ?? "Dashboards"}
             </span>
-          )}
-          <span className="text-xs text-text-faint">▾</span>
-        </Button>
-      </DropdownMenuTrigger>
+            {isPublished && (
+              <span className="rounded bg-success-bg px-1.5 py-0.5 text-[10px] font-bold uppercase text-success">
+                Live
+              </span>
+            )}
+            <span className="text-xs text-muted-foreground">▾</span>
+          </Button>
+        }
+      />
 
-      <DropdownMenuContent
-        className="w-72"
-        align="start"
-        onCloseAutoFocus={(e) => e.preventDefault()}
-      >
-        <DropdownMenuLabel className="px-3 py-2 text-xs uppercase tracking-wide text-text-muted">
-          Dashboards
-        </DropdownMenuLabel>
+      <DropdownMenuContent className="w-72" align="start">
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="px-3 py-2 text-xs uppercase tracking-wide text-muted-foreground">
+            Dashboards
+          </DropdownMenuLabel>
+        </DropdownMenuGroup>
 
         <div className="max-h-60 overflow-y-auto p-1">
           {dashboards.map((d) => (
@@ -89,7 +90,7 @@ export function DashboardSwitcher() {
             >
               <span className="truncate">{d.name}</span>
               {d.id === activeDashboardId && (
-                <Check className="h-3.5 w-3.5 shrink-0 text-accent" />
+                <Check className="h-3.5 w-3.5 shrink-0 text-primary" />
               )}
             </DropdownMenuItem>
           ))}
@@ -100,13 +101,13 @@ export function DashboardSwitcher() {
             <DropdownMenuSeparator />
             <div className="p-3">
               <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs font-semibold text-text-primary">
+                <span className="text-xs font-semibold text-foreground">
                   Public link
                 </span>
                 <Button
                   type="button"
                   size="sm"
-                  variant={isPublished ? "danger" : "primary"}
+                  variant={isPublished ? "destructive" : "default"}
                   onClick={togglePublish}
                 >
                   {isPublished ? "Unpublish" : "Publish"}
@@ -114,7 +115,7 @@ export function DashboardSwitcher() {
               </div>
               {isPublished && publishedUrl ? (
                 <div className="flex items-center gap-2">
-                  <span className="min-w-0 flex-1 truncate rounded-lg border border-border bg-surface-nested px-2.5 py-1.5 text-[11px] text-text-muted">
+                  <span className="min-w-0 flex-1 truncate rounded-lg border border-border bg-muted px-2.5 py-1.5 text-xs text-muted-foreground">
                     {publishedUrl}
                   </span>
                   <Button
@@ -128,7 +129,7 @@ export function DashboardSwitcher() {
                   </Button>
                 </div>
               ) : (
-                <p className="text-[11px] text-text-faint">
+                <p className="text-xs text-muted-foreground">
                   Generate a shareable link to view this dashboard as a final
                   product.
                 </p>

@@ -11,12 +11,39 @@ import type { SlashCommand } from "../slash/commands";
 import { matchCommands } from "../slash/commands";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
-import { SelectList, SelectListRow } from "../components/ui/select-list";
+import {
+  Command,
+  CommandList,
+  CommandEmpty,
+  CommandGroup,
+  CommandItem,
+} from "../components/ui/command";
+import { getConnectionSchema } from "../api/client";
+import type { FilterType } from "../types/filter";
+
+const NUMERIC_TYPES = [
+  "tinyint", "smallint", "mediumint", "int", "integer", "bigint",
+  "decimal", "numeric", "float", "double", "real", "year",
+];
+
+/** Map a column's SQL type to the slicer control best suited to it. */
+function inferFilterType(sqlType: string): FilterType {
+  const t = sqlType.toLowerCase();
+  if (["date", "datetime", "timestamp", "time"].includes(t)) {
+    return "date";
+  }
+  if (NUMERIC_TYPES.includes(t)) {
+    return "range";
+  }
+  return "multi";
+}
 
 type Target =
   | { kind: "widget"; id: string }
   | { kind: "connection"; id: number }
   | { kind: "name"; value: string }
+  | { kind: "filter-column"; value: string; type: string }
+  | { kind: "filter"; id: string }
   | null;
 
 type Step =
@@ -25,6 +52,8 @@ type Step =
   | { kind: "pick-connection"; command: SlashCommand }
   | { kind: "enter-name"; command: SlashCommand }
   | { kind: "pick-connection-for-new"; command: SlashCommand; name: string }
+  | { kind: "pick-filter-column"; command: SlashCommand }
+  | { kind: "pick-filter"; command: SlashCommand }
   | { kind: "busy" };
 
 const NAME_LABELS: Record<string, string> = {
@@ -47,6 +76,8 @@ export const SlashCommandMenu = forwardRef<
   const {
     widgets,
     connections,
+    filters,
+    activeConnectionId,
     removeWidget,
     refreshDashboard,
     openWidgetEdit,
@@ -55,10 +86,16 @@ export const SlashCommandMenu = forwardRef<
     renameDashboard,
     publishActive,
     unpublishActive,
+    addFilter,
+    removeFilter,
   } = useAppState();
   const [step, setStep] = useState<Step>({ kind: "pick-command" });
   const [value, setValue] = useState("");
   const [highlight, setHighlight] = useState(0);
+  const [schemaColumns, setSchemaColumns] = useState<
+    { column: string; type: string }[]
+  >([]);
+  const [loadingSchema, setLoadingSchema] = useState(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -73,7 +110,10 @@ export const SlashCommandMenu = forwardRef<
   // Keep the highlighted row visible when navigating a scrollable list with
   // the arrow keys; without this, highlights move off-screen with no scroll.
   useEffect(() => {
-    const row = listRef.current?.querySelectorAll<HTMLElement>("button")[highlight];
+    const row =
+      listRef.current?.querySelectorAll<HTMLElement>('[data-slot="command-item"]')[
+        highlight
+      ];
     row?.scrollIntoView({ block: "nearest" });
   }, [highlight, step]);
 
@@ -81,13 +121,29 @@ export const SlashCommandMenu = forwardRef<
 
   function close() {
     setStep({ kind: "pick-command" });
+    setHighlight(0);
     setValue("");
     setInput("");
   }
 
   const startCommand = (command: SlashCommand) => {
     setHighlight(0);
-    if (command.needsWidget) {
+    if (command.needsFilterColumn) {
+      if (activeConnectionId === null) {
+        onFeedback("This dashboard has no database to filter on.");
+        close();
+        return;
+      }
+      loadSchemaColumns();
+      setStep({ kind: "pick-filter-column", command });
+    } else if (command.needsFilter) {
+      if (filters.length === 0) {
+        onFeedback("There are no filters yet. Use /filter to add one.");
+        close();
+        return;
+      }
+      setStep({ kind: "pick-filter", command });
+    } else if (command.needsWidget) {
       if (widgets.length === 0) {
         onFeedback("There are no widgets to act on.");
         close();
@@ -106,6 +162,34 @@ export const SlashCommandMenu = forwardRef<
     } else {
       runCommand(command, null);
     }
+  };
+
+  const loadSchemaColumns = async () => {
+    if (activeConnectionId === null) return;
+    setLoadingSchema(true);
+    try {
+      const schema = await getConnectionSchema(activeConnectionId);
+      const cols = schema.tables.flatMap((t) =>
+        t.columns.map((c) => ({ column: `${t.name}.${c.name}`, type: c.type })),
+      );
+      setSchemaColumns(cols);
+    } catch (err) {
+      setSchemaColumns([]);
+      onFeedback(String(err));
+    } finally {
+      setLoadingSchema(false);
+    }
+  };
+
+  const pickFilterColumn = (
+    command: SlashCommand,
+    { column, type }: { column: string; type: string },
+  ) => {
+    runCommand(command, { kind: "filter-column", value: column, type });
+  };
+
+  const pickFilter = (command: SlashCommand, filterId: string) => {
+    runCommand(command, { kind: "filter", id: filterId });
   };
 
   const pickWidget = (command: SlashCommand, widgetId: string) => {
@@ -158,6 +242,27 @@ export const SlashCommandMenu = forwardRef<
         await unpublishActive();
         onFeedback("Dashboard unpublished.");
         break;
+      case "filter": {
+        if (target?.kind === "filter-column") {
+          const label = target.value.split(".").pop() ?? target.value;
+          addFilter({
+            id: `f-${Date.now()}`,
+            column: target.value,
+            label,
+            type: inferFilterType(target.type),
+            values: [],
+          });
+          onFeedback(`Added a “${label}” filter.`);
+        }
+        break;
+      }
+      case "remove-filter": {
+        if (target?.kind === "filter") {
+          removeFilter(target.id);
+          onFeedback("Removed filter.");
+        }
+        break;
+      }
     }
     close();
   };
@@ -179,7 +284,11 @@ export const SlashCommandMenu = forwardRef<
         return;
       }
       setHighlight(0);
-      setStep({ kind: "pick-connection-for-new", command: step.command, name: value });
+      setStep({
+        kind: "pick-connection-for-new",
+        command: step.command,
+        name: value,
+      });
       return;
     }
     runCommand(step.command, { kind: "name", value });
@@ -199,6 +308,8 @@ export const SlashCommandMenu = forwardRef<
     else if (step.kind === "pick-widget") count = widgets.length;
     else if (step.kind === "pick-connection" || step.kind === "pick-connection-for-new")
       count = connections.length;
+    else if (step.kind === "pick-filter-column") count = schemaColumns.length;
+    else if (step.kind === "pick-filter") count = filters.length;
     if (count === 0) return;
 
     if (e.key === "ArrowDown") {
@@ -221,6 +332,12 @@ export const SlashCommandMenu = forwardRef<
       } else if (step.kind === "pick-connection-for-new") {
         const connection = connections[highlight];
         if (connection) pickConnectionForNew(connection.id);
+      } else if (step.kind === "pick-filter-column") {
+        const column = schemaColumns[highlight];
+        if (column) pickFilterColumn(step.command, column);
+      } else if (step.kind === "pick-filter") {
+        const filter = filters[highlight];
+        if (filter) pickFilter(step.command, filter.id);
       }
     }
   };
@@ -229,102 +346,123 @@ export const SlashCommandMenu = forwardRef<
 
   const token = input.trim().replace(/^\//, "").toLowerCase();
 
+  const highlightedClass = "bg-accent text-accent-foreground";
+
   return (
-    <div className="absolute bottom-full left-4 right-4 z-30 mb-2 overflow-hidden rounded-xl border border-border bg-surface-raised shadow-2xl">
-      {step.kind === "pick-command" && (
-        <SelectList className="p-1" ref={listRef}>
-          {matches.length === 0 && (
-            <div className="px-3 py-2 text-sm text-text-faint">
-              No command matches “{token}”.
-            </div>
-          )}
-          {matches.map((command, i) => (
-            <SelectListRow
-              key={command.name}
-              highlighted={i === highlight}
-              onMouseEnter={() => setHighlight(i)}
-              onClick={() => startCommand(command)}
-            >
-              <span className="min-w-0 flex-1">
-                <span className="font-semibold text-accent">
-                  /{command.name}
-                </span>
-                <span className="ml-2 text-text-muted">
-                  {command.description}
-                </span>
-              </span>
-              <span className="text-xs text-text-faint">↵</span>
-            </SelectListRow>
-          ))}
-        </SelectList>
-      )}
-
-      {step.kind === "pick-widget" && (
-        <div className="p-2">
-          <div className="px-2 pb-1 text-xs uppercase tracking-wide text-text-muted">
-            Select a widget to /{step.command.name}
-          </div>
-          <SelectList className="px-1 pb-1" ref={listRef}>
-            {widgets.map((w, i) => (
-              <SelectListRow
-                key={w.id}
-                highlighted={i === highlight}
-                onMouseEnter={() => setHighlight(i)}
-                onClick={() => pickWidget(step.command, w.id)}
-              >
-                <span className="min-w-0 flex-1 truncate">{w.title}</span>
-                <span className="text-xs text-text-faint">{w.type}</span>
-              </SelectListRow>
-            ))}
-          </SelectList>
-        </div>
-      )}
-
-      {step.kind === "pick-connection" && (
-        <div className="p-2">
-          <div className="px-2 pb-1 text-xs uppercase tracking-wide text-text-muted">
-            Select a database to /{step.command.name}
-          </div>
-          <SelectList className="px-1 pb-1" ref={listRef}>
-            {connections.map((c, i) => (
-              <SelectListRow
-                key={c.id}
-                highlighted={i === highlight}
-                onMouseEnter={() => setHighlight(i)}
-                onClick={() => pickConnection(step.command, c.id)}
-              >
-                <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                <span className="text-xs text-text-faint">{c.database_name}</span>
-              </SelectListRow>
-            ))}
-          </SelectList>
-        </div>
-      )}
-
-      {step.kind === "pick-connection-for-new" && (
-        <div className="p-2">
-          <div className="px-2 pb-1 text-xs uppercase tracking-wide text-text-muted">
-            Choose a database for “{step.name}”
-          </div>
-          <SelectList className="px-1 pb-1" ref={listRef}>
-            {connections.map((c, i) => (
-              <SelectListRow
-                key={c.id}
-                highlighted={i === highlight}
-                onMouseEnter={() => setHighlight(i)}
-                onClick={() => pickConnectionForNew(c.id)}
-              >
-                <span className="min-w-0 flex-1 truncate">{c.name}</span>
-                <span className="text-xs text-text-faint">{c.database_name}</span>
-              </SelectListRow>
-            ))}
-          </SelectList>
-        </div>
-      )}
+    <div
+      ref={listRef}
+      className="absolute bottom-full left-4 right-4 z-30 mb-2 overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl"
+    >
+      <Command>
+        <CommandList>
+          {step.kind === "pick-command" ? (
+            <>
+              <CommandEmpty>No command matches “{token}”.</CommandEmpty>
+              {matches.map((command, i) => (
+                <CommandItem
+                  key={command.name}
+                  className={i === highlight ? highlightedClass : undefined}
+                  onMouseEnter={() => setHighlight(i)}
+                  onClick={() => startCommand(command)}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="font-semibold text-primary">
+                      /{command.name}
+                    </span>
+                    <span className="ml-2 text-muted-foreground">
+                      {command.description}
+                    </span>
+                  </span>
+                  <span className="text-xs text-muted-foreground">↵</span>
+                </CommandItem>
+              ))}
+            </>
+          ) : step.kind === "pick-widget" ? (
+            <CommandGroup heading={`Select a widget to /${step.command.name}`}>
+              {widgets.map((w, i) => (
+                <CommandItem
+                  key={w.id}
+                  className={i === highlight ? highlightedClass : undefined}
+                  onMouseEnter={() => setHighlight(i)}
+                  onClick={() => pickWidget(step.command, w.id)}
+                >
+                  <span className="min-w-0 flex-1 truncate">{w.title}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {w.type}
+                  </span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          ) : step.kind === "pick-connection" ||
+            step.kind === "pick-connection-for-new" ? (
+            <CommandGroup heading="Select a database">
+              {connections.map((c, i) => (
+                <CommandItem
+                  key={c.id}
+                  className={i === highlight ? highlightedClass : undefined}
+                  onMouseEnter={() => setHighlight(i)}
+                  onClick={() =>
+                    step.kind === "pick-connection-for-new"
+                      ? pickConnectionForNew(c.id)
+                      : pickConnection(step.command, c.id)
+                  }
+                >
+                  <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {c.database_name}
+                  </span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          ) : step.kind === "pick-filter-column" ? (
+            <>
+              {loadingSchema ? (
+                <div className="px-2 py-1.5 text-xs text-muted-foreground">
+                  Loading schema…
+                </div>
+              ) : (
+                <CommandGroup heading="Select a column to filter on (table.column)">
+                  {schemaColumns.map(({ column, type }, i) => (
+                    <CommandItem
+                      key={column}
+                      className={i === highlight ? highlightedClass : undefined}
+                      onMouseEnter={() => setHighlight(i)}
+                      onClick={() =>
+                        pickFilterColumn(step.command, { column, type })
+                      }
+                    >
+                      <span className="min-w-0 flex-1 truncate">{column}</span>
+                      <span className="text-xs text-muted-foreground">
+                        {type}
+                      </span>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              )}
+            </>
+          ) : step.kind === "pick-filter" ? (
+            <CommandGroup heading="Select a filter">
+              {filters.map((f, i) => (
+                <CommandItem
+                  key={f.id}
+                  className={i === highlight ? highlightedClass : undefined}
+                  onMouseEnter={() => setHighlight(i)}
+                  onClick={() => pickFilter(step.command, f.id)}
+                >
+                  <span className="min-w-0 flex-1 truncate">{f.label}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {f.column}
+                  </span>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          ) : null}
+        </CommandList>
+      </Command>
 
       {step.kind === "enter-name" && (
         <div className="p-3">
-          <label className="mb-1 block text-xs text-text-muted">
+          <label className="mb-1 block text-xs text-muted-foreground">
             {NAME_LABELS[step.command.name] ?? "Name"}
           </label>
           <Input
@@ -352,7 +490,7 @@ export const SlashCommandMenu = forwardRef<
       )}
 
       {step.kind === "busy" && (
-        <div className="px-3 py-2 text-sm text-text-muted">Working…</div>
+        <div className="px-3 py-2 text-sm text-muted-foreground">Working…</div>
       )}
     </div>
   );

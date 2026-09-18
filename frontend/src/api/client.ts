@@ -7,6 +7,7 @@ import type {
 } from "../types/connection";
 import type { Dashboard, PublicDashboard } from "../types/dashboard";
 import type { WidgetSpec } from "../types/widget";
+import type { FilterSpec } from "../types/filter";
 
 const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
@@ -83,6 +84,41 @@ export function runQuery(
   );
 }
 
+export function getFilterOptions(
+  id: number,
+  column: string,
+  kind: "options" | "range" = "options",
+): Promise<{ values: string[]; min?: number | null; max?: number | null }> {
+  return request<{ values: string[]; min?: number | null; max?: number | null }>(
+    `/connections/${id}/filter-options`,
+    {
+      method: "POST",
+      body: JSON.stringify({ column, kind }),
+    },
+  );
+}
+
+export interface QueryFilter {
+  column: string;
+  op: "in" | "date" | "range";
+  values: (string | number)[];
+}
+
+export function runQueryFiltered(
+  id: number,
+  query: string,
+  filters: QueryFilter[],
+  limit: number = 100,
+): Promise<{ rows: Record<string, unknown>[] }> {
+  return request<{ rows: Record<string, unknown>[] }>(
+    `/connections/${id}/query-filtered`,
+    {
+      method: "POST",
+      body: JSON.stringify({ query, filters, limit }),
+    },
+  );
+}
+
 export function runAgentChat(payload: AgentTurnPayload): Promise<AgentReply> {
   return request<AgentReply>("/agent/chat", {
     method: "POST",
@@ -120,6 +156,7 @@ export function saveDashboard(
     name?: string;
     theme?: string;
     widgets?: WidgetSpec[];
+    filters?: FilterSpec[];
     connection_id?: number | null;
   },
 ): Promise<Dashboard> {

@@ -21,6 +21,17 @@ class WidgetSpec(TypedDict, total=False):
     data: list[dict[str, Any]]  # rows backing the chart for rendering
 
 
+class FilterSpec(TypedDict, total=False):
+    id: str
+    column: str  # "table.column" fully-qualified
+    label: str
+    # "multi" | "date" | "range"
+    type: str
+    # Current selected values (multi: list of strings; date: [from,to];
+    # range: [min,max]). Persisted so the applied state survives a refresh.
+    values: list[Any]
+
+
 class GraphState(TypedDict, total=False):
     # Request + conversation
     input: str
@@ -46,4 +57,5 @@ class GraphState(TypedDict, total=False):
     # Router + output
     intent: str
     chart_spec: WidgetSpec | None
+    filter_spec: FilterSpec | None
     reply: str | None

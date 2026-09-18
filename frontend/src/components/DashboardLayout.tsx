@@ -97,13 +97,8 @@ function EditableGrid({
       >
         {widgets.map((widget) => (
           <div key={widget.id} className="relative h-full">
-            <div className="drag-handle absolute left-0 right-0 top-0 z-10 flex h-5 cursor-move items-center justify-center gap-0.5 rounded-t-lg">
-              {[0, 1, 2].map((i) => (
-                <span
-                  key={i}
-                  className="h-0.5 w-0.5 rounded-full bg-border-strong"
-                />
-              ))}
+            <div className="drag-handle absolute left-1/2 top-0 z-10 h-5 w-5 -translate-x-1/2 cursor-move">
+              <span className="mt-[3px] block h-[2px] w-[8px] bg-foreground/30" />
             </div>
             <div
               style={
@@ -168,7 +163,7 @@ function StaticScaledGrid({ widgets }: { widgets: WidgetSpec[] }) {
   const scale = Math.min(1, containerWidth / PUBLIC_CANVAS_WIDTH);
 
   return (
-    <div ref={containerRef} className="flex h-full w-full justify-center overflow-auto p-6">
+    <div ref={containerRef} className="flex h-full w-full justify-center p-6">
       <div
         className="shrink-0"
         style={{ width: PUBLIC_CANVAS_WIDTH * scale, height: gridHeight * scale }}

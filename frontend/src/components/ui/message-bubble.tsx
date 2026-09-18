@@ -3,8 +3,8 @@ import * as React from "react";
 type Role = "user" | "assistant";
 
 const ROLE_CLASSES: Record<Role, string> = {
-  user: "ml-6 bg-accent text-accent-contrast",
-  assistant: "mr-6 bg-surface-nested text-text-primary",
+  user: "ml-6 bg-primary text-primary-foreground",
+  assistant: "mr-6 bg-muted text-foreground",
 };
 
 export interface MessageBubbleProps
@@ -18,7 +18,7 @@ export const MessageBubble = React.forwardRef<
 >(({ className = "", role, ...props }, ref) => (
   <div
     ref={ref}
-    className={`max-w-full rounded-lg px-2.5 py-1.5 text-[13px] ${ROLE_CLASSES[role]} ${className}`}
+    className={`max-w-full rounded-lg px-3 py-2 text-sm ${ROLE_CLASSES[role]} ${className}`}
     {...props}
   />
 ));

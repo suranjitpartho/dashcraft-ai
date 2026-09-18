@@ -1,55 +1,70 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
 
 /* Dark mode is toggled via a `.dark` class on <html> (set by ThemeProvider),
    so users can manually override the OS preference. */
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * Semantic design tokens.
+ * shadcn/ui semantic tokens (style: nova, base color: neutral).
  *
- * Actual runtime values live in :root (light) and .dark (dark). `@theme inline`
- * maps the bare `--surface`, `--text-*`, etc. variables onto Tailwind color
- * utilities (`bg-surface`, `text-primary`, …). Everything in the app should
- * reference these tokens, never raw hex/slate classes, so a theme edit is a
- * single-file change and light/dark stay in sync.
+ * All app styling must reference these tokens — never raw hex/slate
+ * utilities — so a theme edit is a single-file change and light/dark stay in
+ * sync. In addition to the stock shadcn set, this file defines a small
+ * status palette (--success / --warning) and the per-dashboard chart accent
+ * used by the Recharts widgets.
  */
 
 /* Light theme (default) */
 :root {
-  --surface: #c6cedd;          /* chrome: header / sidebar     */
-  --canvas: #e7ecf3;           /* workspace backdrop           */
-  --surface-raised: #ffffff;   /* cards / widgets / panels     */
-  --surface-nested: #eef2f8;   /* inputs, controls, menus      */
-  --surface-hover: #e1e7f1;    /* interactive hover surface    */
-  --border: #b9c2d4;           /* default border               */
-  --border-strong: #93a1ba;    /* focus / emphasis border      */
+  --radius: 0.625rem;
 
-  --text-primary: #16202e;     /* primary text                 */
-  --text-muted: #5a6678;       /* secondary text               */
-  --text-faint: #8290a5;       /* placeholder / disabled       */
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
 
-  --accent: #475569;           /* primary action (muted slate) */
-  --accent-hover: #334155;     /* primary action hover         */
-  --accent-contrast: #ffffff;  /* text on accent               */
-  --accent-soft: rgba(71, 85, 105, 0.12);
+  --success: oklch(0.65 0.14 152);
+  --success-bg: color-mix(in oklab, var(--success) 12%, transparent);
+  --warning: oklch(0.7 0.14 70);
+  --warning-bg: color-mix(in oklab, var(--warning) 14%, transparent);
 
-  --success: #16a34a;
-  --success-bg: rgba(22, 163, 74, 0.12);
-  --danger: #dc2626;
-  --danger-bg: rgba(220, 38, 38, 0.12);
-  --warning: #d97706;
-  --warning-bg: rgba(217, 119, 6, 0.14);
+  --chart-1: oklch(0.87 0 0);
+  --chart-2: oklch(0.556 0 0);
+  --chart-3: oklch(0.439 0 0);
+  --chart-4: oklch(0.371 0 0);
+  --chart-5: oklch(0.269 0 0);
 
-  /* Radix floating surfaces (menus, popovers, tooltips) layer above raised. */
-  --surface-overlay: #ffffff;
-  --ring: rgba(71, 85, 105, 0.45);
-  --overlay: rgba(15, 23, 42, 0.45);
+  --sidebar: oklch(0.985 0 0);
+  --sidebar-foreground: oklch(0.145 0 0);
+  --sidebar-primary: oklch(0.205 0 0);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.97 0 0);
+  --sidebar-accent-foreground: oklch(0.205 0 0);
+  --sidebar-border: oklch(0.922 0 0);
+  --sidebar-ring: oklch(0.708 0 0);
 
-  /* Chart chrome (used by Recharts via var(--chart-*)) */
-  --chart-grid: #b9c2d4;
-  --chart-axis: #5a6678;
-  --chart-tooltip-bg: #ffffff;
-  --chart-tooltip-border: #b9c2d4;
+  /* Recharts chrome (used via var(--chart-*)). */
+  --chart-grid: oklch(0.872 0 0);
+  --chart-axis: oklch(0.556 0 0);
+  --chart-tooltip-bg: oklch(1 0 0);
+  --chart-tooltip-border: oklch(0.872 0 0);
 
   /* Per-dashboard accent; overridden by JS from the active Dashboard.theme. */
   --dashboard-accent: #6366f1;
@@ -57,67 +72,95 @@
 
 /* Dark theme */
 .dark {
-  --surface: #121725;
-  --canvas: #1a2232;
-  --surface-raised: #212c40;
-  --surface-nested: #283349;
-  --surface-hover: #2f3c56;
-  --border: #2a3750;
-  --border-strong: #47597a;
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.556 0 0);
 
-  --text-primary: #e2e8f0;
-  --text-muted: #94a3b8;
-  --text-faint: #64748b;
+  --success: oklch(0.72 0.15 152);
+  --success-bg: color-mix(in oklab, var(--success) 16%, transparent);
+  --warning: oklch(0.78 0.13 80);
+  --warning-bg: color-mix(in oklab, var(--warning) 18%, transparent);
 
-  --accent: #cbd5e1;           /* primary action (muted slate) */
-  --accent-hover: #e2e8f0;     /* primary action hover         */
-  --accent-contrast: #0f172a;  /* text on accent               */
-  --accent-soft: rgba(203, 213, 225, 0.16);
+  --chart-grid: oklch(0.985 0 0 / 12%);
+  --chart-axis: oklch(0.708 0 0);
+  --chart-tooltip-bg: oklch(0.205 0 0);
+  --chart-tooltip-border: oklch(1 0 0 / 15%);
 
-  --success: #4ade80;
-  --success-bg: rgba(74, 222, 128, 0.14);
-  --danger: #f87171;
-  --danger-bg: rgba(248, 113, 113, 0.14);
-  --warning: #fbbf24;
-  --warning-bg: rgba(251, 191, 36, 0.16);
-
-  --surface-overlay: #232e44;
-  --ring: rgba(148, 163, 184, 0.5);
-  --overlay: rgba(2, 6, 23, 0.6);
-
-  --chart-grid: #2d3a55;
-  --chart-axis: #94a3b8;
-  --chart-tooltip-bg: #1f2940;
-  --chart-tooltip-border: #33415c;
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.985 0 0);
+  --sidebar-primary: oklch(0.705 0.19 253.93);
+  --sidebar-primary-foreground: oklch(0.985 0 0);
+  --sidebar-accent: oklch(0.269 0 0);
+  --sidebar-accent-foreground: oklch(0.985 0 0);
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: oklch(0.556 0 0);
 }
 
 @theme inline {
-  --color-surface: var(--surface);
-  --color-canvas: var(--canvas);
-  --color-surface-raised: var(--surface-raised);
-  --color-surface-nested: var(--surface-nested);
-  --color-surface-hover: var(--surface-hover);
-  --color-surface-overlay: var(--surface-overlay);
-  --color-border: var(--border);
-  --color-border-strong: var(--border-strong);
-  --color-ring: var(--ring);
-  --color-overlay: var(--overlay);
+  --font-heading: var(--font-sans);
+  --font-sans: "Geist Variable", sans-serif;
 
-  --color-text-primary: var(--text-primary);
-  --color-text-muted: var(--text-muted);
-  --color-text-faint: var(--text-faint);
-
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
-  --color-accent-hover: var(--accent-hover);
-  --color-accent-contrast: var(--accent-contrast);
-  --color-accent-soft: var(--accent-soft);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
 
   --color-success: var(--success);
   --color-success-bg: var(--success-bg);
-  --color-danger: var(--danger);
-  --color-danger-bg: var(--danger-bg);
   --color-warning: var(--warning);
   --color-warning-bg: var(--warning-bg);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
 }
 
 /*
@@ -149,20 +192,23 @@
 @layer base {
   html {
     color-scheme: light;
+    @apply font-sans;
   }
   html.dark {
     color-scheme: dark;
   }
   body {
-    background-color: var(--surface);
-    color: var(--text-primary);
+    background-color: var(--background);
+    color: var(--foreground);
     -webkit-font-smoothing: antialiased;
+    @apply bg-background text-foreground;
   }
 
   /* --- Themed scrollbars (WebKit / Chromium / Safari) --- */
   * {
     scrollbar-width: thin;               /* Firefox */
-    scrollbar-color: var(--border-strong) transparent;
+    scrollbar-color: var(--border) transparent;
+    @apply border-border outline-ring/50;
   }
   *::-webkit-scrollbar {
     width: 10px;
@@ -172,53 +218,24 @@
     background: transparent;
   }
   *::-webkit-scrollbar-thumb {
-    background-color: var(--border-strong);
+    background-color: var(--border);
     border-radius: 9999px;
     border: 2px solid transparent;
     background-clip: padding-box;
   }
   *::-webkit-scrollbar-thumb:hover {
-    background-color: var(--text-faint);
+    background-color: var(--muted-foreground);
   }
   *::-webkit-scrollbar-corner {
     background: transparent;
   }
 }
 
-/* react-grid-layout resize corner marker — use themed token so it stays
+/* react-grid-layout resize corner marker — use a themed token so it stays
    visible in both light and dark (library default is opaque black).
    Scoped under .dashboard-scope with extra specificity so it beats the
    library's identical unlayered rule regardless of CSS order. */
 .dashboard-scope .react-grid-item > .react-resizable-handle::after {
-  border-right: 2px solid var(--border-strong);
-  border-bottom: 2px solid var(--border-strong);
-}
-
-/* --- react-day-picker theming (M10) --- */
-.rdp-themed {
-  --rdp-accent-color: var(--accent-contrast);
-  --rdp-accent-background-color: var(--accent);
-  color: var(--text-primary);
-}
-.rdp-themed .rdp-day_button {
-  color: var(--text-primary);
-}
-.rdp-themed .rdp-outside {
-  color: var(--text-faint);
-  opacity: 1;
-}
-.rdp-themed .rdp-disabled {
-  opacity: 0.4;
-}
-.rdp-themed .rdp-today:not(.rdp-selected) {
-  color: var(--accent);
-  font-weight: 600;
-}
-.rdp-themed .rdp-selected .rdp-day_button {
-  border: 1px solid var(--accent);
-}
-.rdp-themed .rdp-day_button:hover:not(.rdp-selected),
-.rdp-themed .rdp-nav_button:hover {
-  background-color: var(--surface-hover);
-  color: var(--text-primary);
+  border-right: 2px solid color-mix(in oklab, var(--foreground) 30%, transparent);
+  border-bottom: 2px solid color-mix(in oklab, var(--foreground) 30%, transparent);
 }

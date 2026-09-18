@@ -69,9 +69,13 @@ class BaseConnector(ABC):
 
     @abstractmethod
     async def execute_query(
-        self, query: str, limit: int = 100
+        self, query: str, limit: int = 100, params: tuple | list = ()
     ) -> list[dict[str, Any]]:
-        """Run a validated read-only query and return rows as dicts."""
+        """Run a validated read-only query and return rows as dicts.
+
+        ``params`` are bound into the query by the driver (SQL-injection-safe).
+        Queries using ``%s`` placeholders must pass matching params.
+        """
 
     async def __aenter__(self) -> "BaseConnector":
         await self.connect()
