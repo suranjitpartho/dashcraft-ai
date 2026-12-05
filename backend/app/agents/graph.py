@@ -44,7 +44,7 @@ def build_agent():
             "filter_spec"
             if s.get("intent") == "filter"
             else "sql_gen"
-            if s.get("intent") in {"chart", "layout"}
+            if s.get("intent") in {"chart", "layout", "edit"}
             else END
         ),
         {"filter_spec": "filter_spec", "sql_gen": "sql_gen", "__end__": END},

@@ -17,12 +17,14 @@ import type {
 } from "../types/connection";
 import type { WidgetSpec } from "../types/widget";
 import type { FilterSpec } from "../types/filter";
+import type { EditProposal } from "../types/agent";
 import type { QueryFilter } from "../api/client";
 import { DEFAULT_ACCENT_ID } from "../theme/dashboardAccents";
 
 export interface ChatMessage {
   role: "user" | "assistant";
   content: string;
+  proposal?: EditProposal | null;
 }
 
 export type DrawerState =
@@ -67,7 +69,7 @@ interface AppStateValue {
   busy: boolean;
   connBusy: boolean;
   error: string | null;
-  sendMessage: (text: string) => Promise<void>;
+  sendMessage: (text: string, targetWidgetId?: string | null) => Promise<void>;
   addConnection: (input: NewConnectionInput) => Promise<Connection>;
   testConnection: (id: number) => Promise<boolean>;
   saveConnection: (id: number, data_dictionary: DataDictionary | null) => Promise<void>;
@@ -264,7 +266,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   );
 
   const sendMessage = useCallback(
-    async (text: string) => {
+    async (text: string, targetWidgetId: string | null = null) => {
       if (!text.trim() || busy || activeDashboardId === null) return;
       if (activeConnectionId === null) {
         setMessages((prev) => [
@@ -286,10 +288,15 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
           dashboard_id: activeDashboardId,
           input: trimmed,
           current_widgets: widgets,
+          target_widget_id: targetWidgetId,
         });
         setMessages((prev) => [
           ...prev,
-          { role: "assistant", content: reply.reply },
+          {
+            role: "assistant",
+            content: reply.reply,
+            proposal: reply.proposal ?? null,
+          },
         ]);
         if (reply.widget) {
           persistWidgets([...widgets, reply.widget]);

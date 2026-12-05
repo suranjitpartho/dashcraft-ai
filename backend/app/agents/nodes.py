@@ -10,6 +10,7 @@ from app.agents.prompts import (
     ROUTER_SYSTEM,
     SQL_GEN_SYSTEM,
     chart_user,
+    edit_block,
     filter_user,
     router_user,
     sql_gen_user,
@@ -18,6 +19,8 @@ from app.agents.state import GraphState, WidgetSpec
 
 
 def router_node(state: GraphState) -> dict[str, Any]:
+    if state.get("edit_target"):
+        return {"intent": "edit"}
     result = complete_json(ROUTER_SYSTEM, router_user(state["input"]), 0.0)
     return {
         "intent": classify(
@@ -62,6 +65,7 @@ def sql_gen_node(state: GraphState) -> dict[str, Any]:
             state.get("data_dictionary", ""),
             error=state.get("sql_error"),
             prior_sql=state.get("pending_sql"),
+            edit_context=edit_block(state.get("edit_target")),
         ),
     )
     sql = result.get("sql") if isinstance(result, dict) else None
@@ -116,7 +120,11 @@ def should_retry(state: GraphState) -> str:
 def chart_spec_node(state: GraphState) -> dict[str, Any]:
     result = complete_json(
         CHART_SYSTEM,
-        chart_user(state["input"], str(state.get("query_result", []))[:2000]),
+        chart_user(
+            state["input"],
+            str(state.get("query_result", []))[:2000],
+            edit_context=edit_block(state.get("edit_target")),
+        ),
     )
     if not isinstance(result, dict):
         return {"chart_spec": None, "reply": "I could not synthesize a chart."}

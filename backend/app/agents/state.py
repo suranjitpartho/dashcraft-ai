@@ -47,6 +47,8 @@ class GraphState(TypedDict, total=False):
 
     # Canvas state (persisted by consumer)
     current_widgets: list[WidgetSpec]
+    # Widget the user @-mentioned to edit; None for new charts.
+    edit_target: WidgetSpec | None
 
     # SQL lifecycle
     pending_sql: str | None

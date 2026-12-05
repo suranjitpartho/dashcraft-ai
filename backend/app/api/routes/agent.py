@@ -19,6 +19,7 @@ class AgentTurnPayload(BaseModel):
     dashboard_id: int
     input: str
     current_widgets: list[dict[str, Any]] = []
+    target_widget_id: str | None = None
 
 
 @router.post("/chat")
@@ -36,6 +37,15 @@ async def agent_chat(
     if connection is None:
         raise HTTPException(status_code=404, detail="Dashboard connection not found.")
 
+    target_widget = None
+    if payload.target_widget_id:
+        target_widget = next(
+            (w for w in payload.current_widgets if w.get("id") == payload.target_widget_id),
+            None,
+        )
+        if target_widget is None:
+            raise HTTPException(status_code=404, detail="Mentioned widget not found.")
+
     password = decrypt_secret(connection.encrypted_password)
     result = await run_agent(
         connection=connection,
@@ -43,6 +53,7 @@ async def agent_chat(
         user_input=payload.input,
         data_dictionary=connection.data_dictionary,
         current_widgets=payload.current_widgets,
+        target_widget=target_widget,
     )
 
     # Persist any produced widget back onto the canvas state so the dashboard

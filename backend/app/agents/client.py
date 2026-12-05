@@ -42,6 +42,7 @@ async def run_agent(
     user_input: str,
     data_dictionary: dict[str, Any] | str | None = None,
     current_widgets: list[WidgetSpec] | None = None,
+    target_widget: WidgetSpec | None = None,
 ) -> dict[str, Any]:
     """Run one agent turn against a stored target connection.
 
@@ -67,6 +68,7 @@ async def run_agent(
             "db_schema": schema,
             "data_dictionary": dictionary,
             "current_widgets": current_widgets or [],
+            "edit_target": target_widget,
             "connector": connector,
             "pending_sql": None,
             "query_result": None,
@@ -84,8 +86,38 @@ async def run_agent(
     reply: str
     widget: WidgetSpec | None = None
     filter_spec: dict[str, Any] | None = None
+    proposal: dict[str, Any] | None = None
 
-    if intent == "filter":
+    if intent == "edit" and target_widget is not None:
+        if result.get("sql_error") and result.get("retry_count", 0) > MAX_RETRIES:
+            reply = (
+                f"I couldn't run the edited query after {MAX_RETRIES} attempts. "
+                f"Last error: {result['sql_error']}"
+            )
+        elif result.get("chart_spec"):
+            spec = result["chart_spec"]
+            new_widget: dict[str, Any] = {
+                **target_widget,
+                "title": spec.get("title") or target_widget.get("title", ""),
+                "type": spec.get("type") or target_widget.get("type", "table"),
+                "sql": result.get("pending_sql") or target_widget.get("sql", ""),
+                "recharts_config": spec.get("recharts_config") or spec,
+                "data": marshal_rows(result.get("query_result")),
+            }
+            changes = _describe_changes(target_widget, new_widget)
+            proposal = {
+                "widget_id": target_widget["id"],
+                "widget": new_widget,
+                "changes": changes,
+            }
+            reply = (
+                "Here is the proposed edit. Review it below, then Apply or Discard."
+                if changes
+                else "The edit produced no changes."
+            )
+        else:
+            reply = "I could not build the edited chart."
+    elif intent == "filter":
         filter_spec = result.get("filter_spec")
         if filter_spec:
             reply = f"Added a “{filter_spec['label']}” filter."
@@ -131,5 +163,18 @@ async def run_agent(
         "reply": reply,
         "widget": widget,
         "filter": filter_spec,
+        "proposal": proposal,
         "query_result": marshal_rows(result.get("query_result")),
     }
+
+
+def _describe_changes(old: WidgetSpec, new: dict[str, Any]) -> list[str]:
+    """Human-readable diff shown on the proposal card."""
+    changes: list[str] = []
+    if old.get("title") != new["title"]:
+        changes.append(f"Title: “{old.get('title', '')}” → “{new['title']}”")
+    if old.get("type") != new["type"]:
+        changes.append(f"Type: {old.get('type', '')} → {new['type']}")
+    if (old.get("sql") or "").strip() != (new["sql"] or "").strip():
+        changes.append("Query (SQL) updated")
+    return changes

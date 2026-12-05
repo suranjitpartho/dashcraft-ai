@@ -88,18 +88,37 @@ def filter_user(user_input: str, schema: str, dictionary: str) -> str:
     )
 
 
+def edit_block(widget: dict | None) -> str | None:
+    """Describe an existing widget the user wants changed. Keeps unrequested parts."""
+    if not widget:
+        return None
+    config = widget.get("recharts_config") or {}
+    return (
+        "You are EDITING an existing chart. Change only what the user asks for; "
+        "keep everything else.\n"
+        f"Current title: {widget.get('title', '')}\n"
+        f"Current type: {widget.get('type', '')} "
+        "(keep this type unless the user asks to change it)\n"
+        f"Current SQL:\n{widget.get('sql', '')}\n"
+        f"Current chart config: {config}"
+    )
+
+
 def sql_gen_user(
     user_input: str,
     schema: str,
     dictionary: str,
     error: str | None = None,
     prior_sql: str | None = None,
+    edit_context: str | None = None,
 ) -> str:
     parts = [
         f"User request: {user_input}",
         f"Database schema:\n{schema}",
         f"Data dictionary:\n{dictionary or '(none provided)'}",
     ]
+    if edit_context:
+        parts.append(edit_context)
     if prior_sql:
         parts.append(f"Previous SQL attempt:\n{prior_sql}")
     if error:
@@ -109,8 +128,11 @@ def sql_gen_user(
     return "\n\n".join(parts)
 
 
-def chart_user(user_input: str, result_preview: str) -> str:
-    return (
-        f"User request: {user_input}\n\n"
-        f"Query result (first rows):\n{result_preview}"
-    )
+def chart_user(
+    user_input: str, result_preview: str, edit_context: str | None = None
+) -> str:
+    parts = [f"User request: {user_input}"]
+    if edit_context:
+        parts.append(edit_context)
+    parts.append(f"Query result (first rows):\n{result_preview}")
+    return "\n\n".join(parts)
