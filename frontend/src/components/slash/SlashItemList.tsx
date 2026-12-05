@@ -36,7 +36,7 @@ export function SlashItemList({
   const rows = items.map((item, i) => (
     <CommandItem
       key={item.key}
-      className={i === highlight ? "bg-accent text-accent-foreground" : undefined}
+      className={`py-1 text-xs ${i === highlight ? "bg-accent text-accent-foreground" : ""}`}
       onMouseEnter={() => onHighlight(i)}
       onClick={item.onSelect}
     >

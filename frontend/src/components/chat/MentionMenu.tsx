@@ -19,12 +19,12 @@ export function MentionMenu({
             e.preventDefault();
             onPick(w);
           }}
-          className={`block w-full truncate rounded-md px-2 py-1.5 text-left text-sm ${
-            i === activeIndex ? "bg-accent text-accent-foreground" : "text-popover-foreground"
+          className={`block w-full truncate rounded-md px-2 py-1 text-left text-xs ${
+            i === activeIndex ? "bg-accent text-accent-foreground" : "text-foreground"
           }`}
         >
           @{w.title}
-          <span className="ml-2 text-xs text-muted-foreground">{w.type}</span>
+          <span className="ml-2 text-muted-foreground">{w.type}</span>
         </button>
       ))}
     </div>

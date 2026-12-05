@@ -244,7 +244,7 @@ export const SlashCommandMenu = forwardRef<
             key: c.name,
             primary: (
               <>
-                <span className="font-semibold text-primary">/{c.name}</span>
+                <span className="font-normal text-foreground">/{c.name}</span>
                 <span className="ml-2 text-muted-foreground">{c.description}</span>
               </>
             ),
