@@ -27,6 +27,8 @@ export interface RechartsConfig {
   series?: SeriesSpec[];
   /** Optional top-level long-format stacking column. */
   stackBy?: string;
+  /** Short subtext under a stat value, e.g. "patients in 2025". */
+  caption?: string;
 }
 
 export interface WidgetSpec {

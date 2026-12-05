@@ -61,7 +61,10 @@ Reply with ONLY a JSON object of the form:
   "xAxisKey": "month",
   "series": [{"dataKey": "revenue", "color": "#8884d8"}]
 }
-For "stat", return a single value via "xAxisKey". No markdown."""
+For "stat", return a single value via "xAxisKey", and a "caption": a short
+phrase saying what the number counts, using the period or filters from the
+request and SQL (e.g. "patients in 2025"). Never include the number itself
+in the caption. No markdown."""
 
 
 FILTER_SYSTEM = """You create a dashboard filter (slicer) definition from a request.
