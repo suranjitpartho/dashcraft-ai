@@ -1,12 +1,12 @@
 import { AppStateProvider, useAppState, type View } from "./context/AppState";
-import { ChatSidebar } from "./components/ChatSidebar";
+import { ChatSidebar } from "./components/chat/ChatSidebar";
 import { DashboardCanvas } from "./components/DashboardCanvas";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { DashboardSwitcher } from "./components/DashboardSwitcher";
 import { DataSidebar } from "./components/DataSidebar";
-import { DataView } from "./components/DataView";
+import { DataView } from "./components/data/DataView";
 import { ThemeToggle } from "./components/ThemeToggle";
-import { WidgetEditPanel } from "./components/WidgetEditPanel";
+import { WidgetEditPanel } from "./components/widget-edit/WidgetEditPanel";
 import { FilterBar } from "./components/FilterBar";
 import { getAccent } from "./theme/dashboardAccents";
 import { Tabs, TabsList, TabsTrigger } from "./components/ui/tabs";
