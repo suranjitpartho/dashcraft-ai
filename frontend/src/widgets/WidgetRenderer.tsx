@@ -108,6 +108,11 @@ function formatAxisTick(value: unknown): string {
   return formatValue(value);
 }
 
+function formatCategoryTick(value: unknown): string {
+  const s = String(value ?? "");
+  return s.length > 22 ? `${s.slice(0, 21)}…` : s;
+}
+
 export interface WidgetData {
   widgets: Record<string, unknown>[];
 }
@@ -135,25 +140,153 @@ function unit(map: Record<string, unknown>[]): string | number {
   return valueKeys[0] ?? keys[0] ?? "";
 }
 
+interface BarSegment {
+  key: string;
+  name: string;
+}
+
+/**
+ * Resolve the bars to draw. Normally each configured series is one bar.
+ * But when the query returns long format (one row per x-category *per*
+ * group, e.g. year + gender + count) and a `stackBy` column is provided,
+ * pivot those group values into one column each so they stack (or group)
+ * under a single x-axis tick instead of repeating it.
+ */
+function resolveBars(
+  widget: WidgetSpec,
+  data: Record<string, unknown>[],
+): { rows: Record<string, unknown>[]; bars: BarSegment[] } {
+  const xKey = XAxisKey(widget);
+  const series = Series(widget);
+  const stacked =
+    widget.type === "stacked-bar" || widget.type === "hbar-stacked";
+  let stackBy =
+    series.find((s) => s.stackBy)?.stackBy ?? widget.recharts_config.stackBy;
+
+  const keys = data[0] ? Object.keys(data[0]) : [];
+  const numericKeys = keys.filter(
+    (k) => typeof data[0][k] === "number" && k !== xKey,
+  );
+
+  // Self-heal: older edits dropped stackBy from long-format widgets. When the
+  // x axis repeats and there is a non-numeric group column, recover it so a
+  // chart can be reverted to stacked without regenerating.
+  if (stacked && !stackBy && data.length > 0) {
+    const seen = new Set<string>();
+    let duplicateX = false;
+    for (const row of data) {
+      const key = String(row[xKey] ?? "");
+      if (seen.has(key)) {
+        duplicateX = true;
+        break;
+      }
+      seen.add(key);
+    }
+    const groupKey = keys.find(
+      (k) => k !== xKey && typeof data[0][k] !== "number",
+    );
+    if (duplicateX && groupKey) stackBy = groupKey;
+  }
+
+  const isLongFormat =
+    !!stackBy && data.length > 0 && data[0][stackBy] !== undefined;
+
+  if (!stackBy || !isLongFormat) {
+    return {
+      rows: data,
+      bars: series.map((s) => ({ key: s.dataKey, name: s.dataKey })),
+    };
+  }
+
+  const configuredValueKey = series[0]?.dataKey;
+  const valueKey =
+    configuredValueKey && numericKeys.includes(configuredValueKey)
+      ? configuredValueKey
+      : (numericKeys[0] ?? unit(data));
+  const groups: string[] = [];
+  const buckets = new Map<string, Record<string, unknown>>();
+
+  for (const row of data) {
+    const xVal = row[xKey];
+    const bucketKey = String(xVal ?? "");
+    let bucket = buckets.get(bucketKey);
+    if (!bucket) {
+      bucket = { [xKey]: xVal };
+      buckets.set(bucketKey, bucket);
+    }
+    const group = String(row[stackBy] ?? "");
+    if (!groups.includes(group)) groups.push(group);
+    const value = Number(row[valueKey] ?? 0);
+    const prev = Number(bucket[group] ?? 0);
+    bucket[group] = prev + (Number.isFinite(value) ? value : 0);
+  }
+
+  for (const bucket of buckets.values()) {
+    for (const group of groups) {
+      if (bucket[group] === undefined) bucket[group] = 0;
+    }
+  }
+
+  return {
+    rows: Array.from(buckets.values()),
+    bars: groups.map((g) => ({ key: g, name: g })),
+  };
+}
+
 function BarWidget({ widget, data }: { widget: WidgetSpec; data: Record<string, unknown>[] }) {
   const xKey = XAxisKey(widget);
+  const stacked = widget.type === "stacked-bar" || widget.type === "hbar-stacked";
+  const horizontal = widget.type === "hbar" || widget.type === "hbar-stacked";
+  const { rows, bars } = resolveBars(widget, data);
   return (
     <ResponsiveContainer width="100%" height="100%">
-      <BarChart data={data} margin={{ top: 10, right: 20, bottom: 10, left: 0 }}>
+      <BarChart
+        data={rows}
+        layout={horizontal ? "vertical" : "horizontal"}
+        margin={{ top: 10, right: 20, bottom: 10, left: 0 }}
+      >
         <CartesianGrid strokeDasharray="3 3" stroke={C.grid} />
-        <XAxis dataKey={xKey} stroke={C.axis} tick={{ fontSize: 11 }} />
-        <YAxis stroke={C.axis} tick={{ fontSize: 11 }} tickFormatter={formatAxisTick} width={45} />
+        {horizontal ? (
+          <>
+            <XAxis
+              type="number"
+              stroke={C.axis}
+              tick={{ fontSize: 11 }}
+              tickFormatter={formatAxisTick}
+            />
+            <YAxis
+              type="category"
+              dataKey={xKey}
+              stroke={C.axis}
+              tick={{ fontSize: 11 }}
+              tickFormatter={formatCategoryTick}
+              width={Math.max(60, Math.min(140, (xKey.length + 4) * 8))}
+            />
+          </>
+        ) : (
+          <>
+            <XAxis dataKey={xKey} stroke={C.axis} tick={{ fontSize: 11 }} />
+            <YAxis
+              stroke={C.axis}
+              tick={{ fontSize: 11 }}
+              tickFormatter={formatAxisTick}
+              width={45}
+            />
+          </>
+        )}
         <Tooltip
           content={<ChartTooltip />}
           cursor={{ fill: "var(--chart-shade-4)", fillOpacity: 0.08 }}
         />
         <Legend formatter={legendFormatter} iconSize={10} />
-        {Series(widget).map((s, i) => (
+        {bars.map((b, i) => (
           <Bar
-            key={s.dataKey}
-            dataKey={s.dataKey}
+            key={b.key}
+            dataKey={b.key}
+            name={b.name}
             fill={SERIES[i % SERIES.length]}
-            radius={[4, 4, 0, 0]}
+            stackId={stacked ? "stack" : undefined}
+            radius={4}
           />
         ))}
       </BarChart>
@@ -251,6 +384,9 @@ export function WidgetRenderer({ widget, data }: { widget: WidgetSpec; data: Rec
   const inner = (() => {
     switch (widget.type) {
       case "bar":
+      case "stacked-bar":
+      case "hbar":
+      case "hbar-stacked":
         return <BarWidget widget={widget} data={data} />;
       case "line":
         return <LineWidget widget={widget} data={data} />;

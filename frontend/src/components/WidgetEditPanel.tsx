@@ -14,7 +14,26 @@ import {
 } from "../components/ui/sheet";
 import { Textarea } from "../components/ui/textarea";
 
-const WIDGET_TYPES: WidgetType[] = ["bar", "line", "pie", "table", "stat"];
+const WIDGET_TYPES: WidgetType[] = [
+  "bar",
+  "stacked-bar",
+  "hbar",
+  "hbar-stacked",
+  "line",
+  "pie",
+  "table",
+  "stat",
+];
+
+const WIDGET_TYPE_LABELS: Record<string, string> = {
+  "stacked-bar": "stacked bar",
+  hbar: "horizontal bar",
+  "hbar-stacked": "horizontal stacked",
+};
+
+function widgetTypeLabel(t: WidgetType): string {
+  return WIDGET_TYPE_LABELS[t] ?? t;
+}
 
 function accentStyle(hex: string): React.CSSProperties {
   return { background: hex };
@@ -94,20 +113,89 @@ function WidgetForm({
   );
   const allKeys = widget.data?.[0] ? Object.keys(widget.data[0]) : [];
 
+  // --- Data-shape compatibility ------------------------------------------
+  // A widget's data decides which chart types actually make sense. Stacking
+  // needs either a group column (long format) or 2+ numeric series; line/pie
+  // misrepresent long/stacked data, so they're only offered for wide, single
+  // (or wide multi) series without a group. This stops meaningless edits like
+  // turning a stacked bar into a line chart.
+  const config = widget.recharts_config;
+  const stackBy =
+    config.stackBy ?? config.series?.find((s) => s.stackBy)?.stackBy;
+  const xKeyValue = xAxis.trim() || config.xAxisKey;
+  // Numeric columns that are plausible *series* (exclude the x-axis category,
+  // which can be numeric too, e.g. a year).
+  const numericKeys = dataKeys.filter((k) => k !== xKeyValue);
+  const configuredSeries = (config.series ?? []).filter(
+    (s) => s.dataKey !== undefined,
+  );
+  const numericSeriesCount =
+    Math.max(
+      configuredSeries.filter((s) => numericKeys.includes(s.dataKey)).length,
+      numericKeys.length,
+    ) || 0;
+  // Long format = the same x value repeats once per group row.
+  const duplicateX = (() => {
+    const key = xKeyValue;
+    if (!key || !widget.data?.length) return false;
+    const seen = new Set<string>();
+    for (const row of widget.data) {
+      const v = String(row[key] ?? "");
+      if (seen.has(v)) return true;
+      seen.add(v);
+    }
+    return false;
+  })();
+  const hasGroup = Boolean(stackBy) || duplicateX;
+  const canStack = hasGroup || numericSeriesCount >= 2;
+  const canLine = !hasGroup;
+  const canPie = !hasGroup && numericSeriesCount <= 1;
+  const canStat = (widget.data?.length ?? 0) === 1;
+
+  const typeAllowed: Record<WidgetType, boolean> = {
+    bar: true,
+    hbar: true,
+    "stacked-bar": canStack,
+    "hbar-stacked": canStack,
+    line: canLine,
+    pie: canPie,
+    table: true,
+    stat: canStat,
+  };
+  // Never trap the user: their current type is always selectable.
+  typeAllowed[widget.type] = true;
+
+  const typeReason = (t: WidgetType): string => {
+    if (t === "stacked-bar" || t === "hbar-stacked")
+      return "Needs a group column or 2+ numeric series.";
+    if (t === "line") return "Not available for stacked or grouped data.";
+    if (t === "pie") return "Needs a single numeric series.";
+    if (t === "stat") return "Only for a single-row result.";
+    return "Not compatible with this widget's data.";
+  };
+
   const save = () => {
     const seriesKeys = series
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
+    // Preserve stackBy/color and any other config the panel doesn't edit,
+    // otherwise switching between stacked variants drops the stack.
+    const prevSeries = widget.recharts_config.series ?? [];
+    const nextSeries = seriesKeys.map((dataKey) => {
+      const prev = prevSeries.find((s) => s.dataKey === dataKey);
+      return prev ? { ...prev, dataKey } : { dataKey };
+    });
     onSave(widget.id, {
       title: title.trim() || widget.title,
       type,
       sql,
       recharts_config: {
+        ...widget.recharts_config,
         type,
         title: title.trim() || widget.title,
         xAxisKey: xAxis.trim() || undefined,
-        series: seriesKeys.map((dataKey) => ({ dataKey })),
+        series: nextSeries,
       },
     });
     onClose();
@@ -123,18 +211,23 @@ function WidgetForm({
       <div>
         <Label>Type</Label>
         <div className="flex flex-wrap gap-2 pt-1">
-          {WIDGET_TYPES.map((t) => (
-            <Button
-              key={t}
-              type="button"
-              size="sm"
-              variant={type === t ? "default" : "secondary"}
-              onClick={() => setType(t)}
-              className="capitalize"
-            >
-              {t}
-            </Button>
-          ))}
+          {WIDGET_TYPES.map((t) => {
+            const allowed = typeAllowed[t];
+            return (
+              <Button
+                key={t}
+                type="button"
+                size="sm"
+                variant={type === t ? "default" : "secondary"}
+                onClick={() => setType(t)}
+                disabled={!allowed}
+                title={allowed ? undefined : typeReason(t)}
+                className="capitalize disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {widgetTypeLabel(t)}
+              </Button>
+            );
+          })}
         </div>
       </div>
 
@@ -163,9 +256,9 @@ function WidgetForm({
           list="series-options"
           placeholder="e.g. revenue, profit"
         />
-        {dataKeys.length > 0 && (
+        {numericKeys.length > 0 && (
           <datalist id="series-options">
-            {dataKeys.map((k) => (
+            {numericKeys.map((k) => (
               <option key={k} value={k} />
             ))}
           </datalist>

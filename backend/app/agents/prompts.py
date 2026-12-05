@@ -27,7 +27,33 @@ fix the SQL so it runs against the given schema."""
 
 CHART_SYSTEM = """You are a chart specification synthesizer.
 Given the user's request and the successful query result, produce a chart spec.
-"type" must be one of: bar, line, pie, table, stat.
+"type" must be one of: bar, stacked-bar, hbar, hbar-stacked, line, pie, table, stat.
+
+Pick "type" from the user's words:
+- "horizontal", "sideways", "left to right", "ranked as rows" → hbar
+  (if they also want stacking/breakdown → hbar-stacked)
+- "stacked", "breakdown of a total", "composition", "parts of a whole over x" → stacked-bar
+- "horizontal stacked" / "stacked horizontal" → hbar-stacked
+- a bare "bar" or an unspecified comparison chart → bar (vertical, grouped)
+- stacked variants need 2 or more numeric series; if the request implies
+  stacking but the result has only one numeric column, fall back to plain bar.
+- "line"/"trend" → line; "pie"/"share of total" → pie; "table" → table; a single headline number → stat.
+
+Shape the data before naming series:
+- If each row is one category *per group* (long format, e.g. columns
+  year + gender + count), stack the group column with "stackBy":
+  {"type": "stacked-bar", "title": "Patients by Year and Gender",
+   "xAxisKey": "year",
+   "series": [{"dataKey": "patient_count", "stackBy": "gender"}]}
+  "stackBy" is the column whose distinct values become the stacked segments
+  and legend labels (Male/Female/Other). Never plot the raw long-format
+  rows directly — that repeats each x-axis category.
+- If the result is already wide (one numeric column per group, e.g.
+  year + Male + Female), list each numeric column as its own series and
+  omit "stackBy".
+- For plain grouped bars (not stacked) the same "stackBy" rule applies so
+  groups share one x-axis tick.
+
 Reply with ONLY a JSON object of the form:
 {
   "type": "bar",

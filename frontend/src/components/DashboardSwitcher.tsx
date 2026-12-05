@@ -85,7 +85,7 @@ export function DashboardSwitcher() {
           {dashboards.map((d) => (
             <DropdownMenuItem
               key={d.id}
-              onSelect={() => selectDashboard(d.id)}
+              onClick={() => selectDashboard(d.id)}
               className="justify-between"
             >
               <span className="truncate">{d.name}</span>
