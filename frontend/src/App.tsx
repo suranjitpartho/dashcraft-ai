@@ -10,6 +10,9 @@ import { WidgetEditPanel } from "./components/widget-edit/WidgetEditPanel";
 import { FilterBar } from "./components/FilterBar";
 import { getAccent } from "./theme/dashboardAccents";
 import { Tabs, TabsList, TabsTrigger } from "./components/ui/tabs";
+import { useAuth } from "./context/AuthContext";
+import { AuthScreen } from "./components/auth/AuthScreen";
+import { UserMenu } from "./components/auth/UserMenu";
 
 const VIEWS = [
   {
@@ -102,6 +105,7 @@ function Workspace() {
             connectionId={activeConnectionId}
           />
           <ThemeToggle />
+          <UserMenu />
         </div>
       </header>
 
@@ -135,6 +139,18 @@ function Workspace() {
 }
 
 function App() {
+  const { user, loading } = useAuth();
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-muted text-sm text-muted-foreground">
+        Loading…
+      </div>
+    );
+  }
+
+  if (!user) return <AuthScreen />;
+
   return (
     <AppStateProvider>
       <ErrorBoundary>

@@ -6,13 +6,16 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from app.agents.collect import _value, fetch_foreign_keys
+from app.api.deps import get_current_user
 from app.connectors.base import QueryRejectedError
 from app.connectors.query_inject import FilterCondition, build_filtered_query
 from app.connectors.schema_cache import get_fk_map, validate_columns
 from app.connectors.factory import build_connector
 from app.core.db import get_session
+from app.core.ownership import owned_or_404
 from app.core.security import decrypt_secret, encrypt_secret
 from app.models.connection import Connection
+from app.models.user import User
 
 router = APIRouter(prefix="/connections", tags=["connections"])
 
@@ -64,9 +67,19 @@ class FilteredQueryPayload(BaseModel):
 
 @router.post("", response_model=ConnectionRead, status_code=201)
 def create_connection(
-    payload: ConnectionPayload, session: Session = Depends(get_session)
+    payload: ConnectionPayload,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
 ) -> Connection:
+    duplicate = session.exec(
+        select(Connection).where(
+            Connection.owner_id == user.id, Connection.name == payload.name
+        )
+    ).first()
+    if duplicate is not None:
+        raise HTTPException(status_code=409, detail="Connection name already exists.")
     connection = Connection(
+        owner_id=user.id,
         name=payload.name,
         db_type=payload.db_type,
         host=payload.host,
@@ -90,17 +103,20 @@ def create_connection(
 @router.get("", response_model=list[ConnectionRead])
 def list_connections(
     session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
 ) -> list[Connection]:
-    return list(session.exec(select(Connection)).all())
+    return list(
+        session.exec(select(Connection).where(Connection.owner_id == user.id)).all()
+    )
 
 
 @router.post("/{connection_id}/test")
 async def test_connection(
-    connection_id: int, session: Session = Depends(get_session)
+    connection_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
-    connection = session.get(Connection, connection_id)
-    if connection is None:
-        raise HTTPException(status_code=404, detail="Connection not found.")
+    connection = owned_or_404(session, Connection, connection_id, user)
     connector = build_connector(
         connection, decrypt_secret(connection.encrypted_password)
     )
@@ -117,12 +133,12 @@ async def test_connection(
 
 @router.get("/{connection_id}/schema")
 async def connection_schema(
-    connection_id: int, session: Session = Depends(get_session)
+    connection_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     """Return structured schema: tables with columns/types, plus declared FKs."""
-    connection = session.get(Connection, connection_id)
-    if connection is None:
-        raise HTTPException(status_code=404, detail="Connection not found.")
+    connection = owned_or_404(session, Connection, connection_id, user)
     connector = build_connector(
         connection, decrypt_secret(connection.encrypted_password)
     )
@@ -167,11 +183,10 @@ async def table_preview(
     connection_id: int,
     table: str = Query(..., description="Table name to preview"),
     session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     """Return a small read-only preview (default 5 rows) of one table."""
-    connection = session.get(Connection, connection_id)
-    if connection is None:
-        raise HTTPException(status_code=404, detail="Connection not found.")
+    connection = owned_or_404(session, Connection, connection_id, user)
     if not table or not table.replace("_", "").replace("`", "").isalnum():
         raise HTTPException(status_code=400, detail="Invalid table name.")
     connector = build_connector(
@@ -194,13 +209,19 @@ def update_connection(
     connection_id: int,
     payload: ConnectionUpdatePayload,
     session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
 ) -> Connection:
-    connection = session.get(Connection, connection_id)
-    if connection is None:
-        raise HTTPException(status_code=404, detail="Connection not found.")
+    connection = owned_or_404(session, Connection, connection_id, user)
     if payload.data_dictionary is not None:
         connection.data_dictionary = payload.data_dictionary
-    if payload.name is not None:
+    if payload.name is not None and payload.name != connection.name:
+        duplicate = session.exec(
+            select(Connection).where(
+                Connection.owner_id == user.id, Connection.name == payload.name
+            )
+        ).first()
+        if duplicate is not None:
+            raise HTTPException(status_code=409, detail="Connection name already exists.")
         connection.name = payload.name
     session.add(connection)
     try:
@@ -219,10 +240,9 @@ async def run_query(
     connection_id: int,
     payload: QueryPayload,
     session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
-    connection = session.get(Connection, connection_id)
-    if connection is None:
-        raise HTTPException(status_code=404, detail="Connection not found.")
+    connection = owned_or_404(session, Connection, connection_id, user)
     connector = build_connector(
         connection, decrypt_secret(connection.encrypted_password)
     )
@@ -241,6 +261,7 @@ async def run_query_filtered(
     connection_id: int,
     payload: FilteredQueryPayload,
     session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     """Run a widget query with dashboard slicers applied server-side.
 
@@ -254,9 +275,7 @@ async def run_query_filtered(
     is no injection surface and the read-only guard treats it as a plain
     SELECT.
     """
-    connection = session.get(Connection, connection_id)
-    if connection is None:
-        raise HTTPException(status_code=404, detail="Connection not found.")
+    connection = owned_or_404(session, Connection, connection_id, user)
     connector = build_connector(
         connection, decrypt_secret(connection.encrypted_password)
     )
@@ -302,6 +321,7 @@ async def filter_options(
     connection_id: int,
     payload: FilterOptionsPayload,
     session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
     """Return the distinct values of a column, for populating a slicer.
 
@@ -310,9 +330,7 @@ async def filter_options(
     is a plain read-only SELECT, so there is no injection surface and the
     read-only guard never trips.
     """
-    connection = session.get(Connection, connection_id)
-    if connection is None:
-        raise HTTPException(status_code=404, detail="Connection not found.")
+    connection = owned_or_404(session, Connection, connection_id, user)
     parts = payload.column.split(".")
     if len(parts) != 2 or not all(_valid_identifier(p) for p in parts):
         raise HTTPException(

@@ -15,9 +15,18 @@ services:
 
   backend:
     build: ./backend
+    # LLM keys, ENCRYPTION_KEY, and optional Google credentials come from here.
+    env_file:
+      - ./backend/.env
     environment:
-      DATABASE_URL: postgresql+psycopg://dashcraft:dashcraft@db:5432/dashcraft
+      # The app connects to the compose database, not localhost.
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_USER: dashcraft
+      DB_PASSWORD: dashcraft
+      DB_NAME: dashcraft
       CORS_ORIGINS: http://localhost:3000
+      FRONTEND_URL: http://localhost:3000
     ports:
       - "8000:8000"
     depends_on:
@@ -25,7 +34,10 @@ services:
         condition: service_healthy
 
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        VITE_API_BASE_URL: http://localhost:8000
     ports:
       - "3000:80"
     depends_on:

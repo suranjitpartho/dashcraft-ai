@@ -5,10 +5,13 @@ from pydantic import BaseModel
 from sqlmodel import Session
 
 from app.agents.client import run_agent
+from app.api.deps import get_current_user
 from app.core.db import get_session
+from app.core.ownership import owned_or_404
 from app.core.security import decrypt_secret
 from app.models.connection import Connection
 from app.models.dashboard import Dashboard
+from app.models.user import User
 
 DEFAULT_DASHBOARD_ID = 1
 
@@ -26,16 +29,15 @@ class AgentTurnPayload(BaseModel):
 async def agent_chat(
     payload: AgentTurnPayload,
     session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
 ) -> dict[str, Any]:
-    dashboard = session.get(Dashboard, payload.dashboard_id)
-    if dashboard is None:
-        raise HTTPException(status_code=404, detail="Dashboard not found.")
+    dashboard = owned_or_404(session, Dashboard, payload.dashboard_id, user)
     if not payload.input.strip():
         raise HTTPException(status_code=400, detail="Input cannot be empty.")
 
-    connection = session.get(Connection, dashboard.connection_id)
-    if connection is None:
+    if dashboard.connection_id is None:
         raise HTTPException(status_code=404, detail="Dashboard connection not found.")
+    connection = owned_or_404(session, Connection, dashboard.connection_id, user)
 
     target_widget = None
     if payload.target_widget_id:

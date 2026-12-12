@@ -21,7 +21,21 @@ class Settings(BaseSettings):
     DB_NAME: str = "dashcraft"
 
     CORS_ORIGINS: str = "http://localhost:5173"
+    # Any local dev port, so a second Vite app on 5174 still works.
+    CORS_ORIGIN_REGEX: str = r"http://(localhost|127\.0\.0\.1)(:\d+)?"
     ENCRYPTION_KEY: str = ""
+
+    # Authentication. JWT_SECRET is optional: when empty it is derived from
+    # ENCRYPTION_KEY, so a fresh install only needs one generated secret.
+    JWT_SECRET: str = ""
+    ACCESS_TOKEN_MINUTES: int = 15
+    REFRESH_TOKEN_DAYS: int = 30
+    ALLOW_REGISTRATION: bool = True
+    COOKIE_SECURE: bool = False
+    GOOGLE_CLIENT_ID: str = ""
+    GOOGLE_CLIENT_SECRET: str = ""
+    GOOGLE_REDIRECT_URI: str = "http://localhost:8000/auth/google/callback"
+    FRONTEND_URL: str = "http://localhost:5173"
 
     # LLM provider configuration (LiteLLM).
     # Active development default is Groq (free API tier). Ollama is a

@@ -6,7 +6,7 @@ from app.api.routes import agent as agent_route
 
 
 @pytest.fixture(name="connection_id")
-def connection_id_fixture(client) -> int:
+def connection_id_fixture(authed_client) -> int:
     payload = {
         "name": "shop-db",
         "db_type": "mysql",
@@ -16,13 +16,13 @@ def connection_id_fixture(client) -> int:
         "username": "reader",
         "password": "s3cret-password",
     }
-    response = client.post("/connections", json=payload)
+    response = authed_client.post("/connections", json=payload)
     assert response.status_code == 201
     return response.json()["id"]
 
 
 def test_agent_chat_persists_widget_to_dashboard(
-    client, connection_id: int, monkeypatch: pytest.MonkeyPatch
+    authed_client, connection_id: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     widget = {
         "id": "w-1",
@@ -47,13 +47,13 @@ def test_agent_chat_persists_widget_to_dashboard(
 
     monkeypatch.setattr(agent_route, "run_agent", fake_run_agent)
 
-    dashboard = client.post(
+    dashboard = authed_client.post(
         "/dashboards",
         json={"name": "Sales", "connection_id": connection_id},
     )
     assert dashboard.status_code == 200
 
-    response = client.post(
+    response = authed_client.post(
         "/agent/chat",
         json={
             "dashboard_id": dashboard.json()["id"],
@@ -63,26 +63,26 @@ def test_agent_chat_persists_widget_to_dashboard(
     assert response.status_code == 200
     assert response.json()["widget"] == widget
 
-    reloaded = client.get(f"/dashboards/{dashboard.json()['id']}")
+    reloaded = authed_client.get(f"/dashboards/{dashboard.json()['id']}")
     assert reloaded.status_code == 200
     assert reloaded.json()["widgets"] == [widget]
 
 
 def test_agent_chat_no_widget_does_not_persist(
-    client, connection_id: int, monkeypatch: pytest.MonkeyPatch
+    authed_client, connection_id: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     async def fake_run_agent(**kwargs: Any) -> dict[str, Any]:
         return {"intent": "chat", "reply": "hello", "widget": None}
 
     monkeypatch.setattr(agent_route, "run_agent", fake_run_agent)
 
-    dashboard = client.post(
+    dashboard = authed_client.post(
         "/dashboards",
         json={"name": "Sales", "connection_id": connection_id},
     )
     assert dashboard.status_code == 200
 
-    response = client.post(
+    response = authed_client.post(
         "/agent/chat",
         json={
             "dashboard_id": dashboard.json()["id"],
@@ -92,6 +92,6 @@ def test_agent_chat_no_widget_does_not_persist(
     assert response.status_code == 200
     assert response.json()["widget"] is None
 
-    reloaded = client.get(f"/dashboards/{dashboard.json()['id']}")
+    reloaded = authed_client.get(f"/dashboards/{dashboard.json()['id']}")
     assert reloaded.status_code == 200
     assert reloaded.json()["widgets"] == []

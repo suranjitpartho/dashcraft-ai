@@ -18,6 +18,8 @@ class Dashboard(SQLModel, table=True):
     __tablename__ = "dashboards"
 
     id: int = Field(default=None, primary_key=True)
+    # Owning user. Nullable only for pre-auth rows claimed on first signup.
+    owner_id: int | None = Field(default=None, index=True, foreign_key="users.id")
     name: str = Field(default="Main Dashboard", index=True)
     # Target database (Connection) backing this dashboard's queries/widgets.
     connection_id: int | None = Field(default=None)

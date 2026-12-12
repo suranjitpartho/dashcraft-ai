@@ -27,7 +27,7 @@ def _clear_schema_cache():
 
 
 @pytest.fixture(name="connection_id")
-def connection_id_fixture(client) -> int:
+def connection_id_fixture(authed_client) -> int:
     payload = {
         "name": "shop-db",
         "db_type": "mysql",
@@ -37,15 +37,15 @@ def connection_id_fixture(client) -> int:
         "username": "reader",
         "password": "s3cret-password",
     }
-    response = client.post("/connections", json=payload)
+    response = authed_client.post("/connections", json=payload)
     assert response.status_code == 201
     return response.json()["id"]
 
 
 def test_create_connection_never_exposes_password(
-    client, connection_id: int
+    authed_client, connection_id: int
 ) -> None:
-    response = client.get("/connections")
+    response = authed_client.get("/connections")
     body = response.json()
     assert response.status_code == 200
     assert len(body) == 1
@@ -53,7 +53,7 @@ def test_create_connection_never_exposes_password(
     assert "encrypted_password" not in body[0]
 
 
-def test_duplicate_connection_name_conflicts(client, connection_id: int) -> None:
+def test_duplicate_connection_name_conflicts(authed_client, connection_id: int) -> None:
     payload = {
         "name": "shop-db",
         "host": "127.0.0.1",
@@ -61,7 +61,7 @@ def test_duplicate_connection_name_conflicts(client, connection_id: int) -> None
         "username": "reader",
         "password": "x",
     }
-    response = client.post("/connections", json=payload)
+    response = authed_client.post("/connections", json=payload)
     assert response.status_code == 409
 
 
@@ -123,9 +123,9 @@ def fake_connector_fixture(monkeypatch: pytest.MonkeyPatch):
 
 
 def test_query_routes_through_connector(
-    client, connection_id: int, fake_connector
+    authed_client, connection_id: int, fake_connector
 ) -> None:
-    response = client.post(
+    response = authed_client.post(
         f"/connections/{connection_id}/query",
         json={"query": "SELECT month, SUM(amount) AS revenue FROM sales GROUP BY month"},
     )
@@ -140,9 +140,9 @@ def test_query_routes_through_connector(
 
 
 def test_query_rejects_writes_before_touching_database(
-    client, connection_id: int, fake_connector
+    authed_client, connection_id: int, fake_connector
 ) -> None:
-    response = client.post(
+    response = authed_client.post(
         f"/connections/{connection_id}/query",
         json={"query": "DELETE FROM sales"},
     )
@@ -150,15 +150,15 @@ def test_query_rejects_writes_before_touching_database(
     assert fake_connector.calls == []
 
 
-def test_query_on_missing_connection_404(client, fake_connector) -> None:
-    response = client.post(
+def test_query_on_missing_connection_404(authed_client, fake_connector) -> None:
+    response = authed_client.post(
         "/connections/999/query", json={"query": "SELECT 1"}
     )
     assert response.status_code == 404
 
 
 def test_test_endpoint_reports_failure(
-    client, connection_id: int, monkeypatch: pytest.MonkeyPatch
+    authed_client, connection_id: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     class BrokenConnector(FakeConnector):
         async def connect(self) -> None:
@@ -169,13 +169,13 @@ def test_test_endpoint_reports_failure(
         "build_connector",
         lambda *a, **k: BrokenConnector(),
     )
-    response = client.post(f"/connections/{connection_id}/test")
+    response = authed_client.post(f"/connections/{connection_id}/test")
     assert response.status_code == 400
     assert "refused" in response.json()["detail"]
 
 
 def test_filter_options_routes_distinct_values(
-    client, connection_id: int, fake_connector, monkeypatch: pytest.MonkeyPatch
+    authed_client, connection_id: int, fake_connector, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     class OptionsConnector(FakeConnector):
         async def execute_query(self, query, limit=100):
@@ -184,7 +184,7 @@ def test_filter_options_routes_distinct_values(
     monkeypatch.setattr(
         connections_route, "build_connector", lambda *a, **k: OptionsConnector()
     )
-    response = client.post(
+    response = authed_client.post(
         f"/connections/{connection_id}/filter-options",
         json={"column": "sales.region"},
     )
@@ -192,8 +192,8 @@ def test_filter_options_routes_distinct_values(
     assert response.json() == {"values": ["US", "EU"]}
 
 
-def test_filter_options_rejects_malformed_column(client, connection_id) -> None:
-    response = client.post(
+def test_filter_options_rejects_malformed_column(authed_client, connection_id) -> None:
+    response = authed_client.post(
         f"/connections/{connection_id}/filter-options",
         json={"column": "region"},
     )
@@ -202,9 +202,9 @@ def test_filter_options_rejects_malformed_column(client, connection_id) -> None:
 
 
 def test_query_filtered_injects_bound_where(
-    client, connection_id: int, fake_connector
+    authed_client, connection_id: int, fake_connector
 ) -> None:
-    response = client.post(
+    response = authed_client.post(
         f"/connections/{connection_id}/query-filtered",
         json={
             "query": (
@@ -228,8 +228,8 @@ def test_query_filtered_injects_bound_where(
     assert fake_connector.last_params == ("Cancelled",)
 
 
-def test_query_filtered_skips_foreign_table_filter(client, connection_id, fake_connector) -> None:
-    response = client.post(
+def test_query_filtered_skips_foreign_table_filter(authed_client, connection_id, fake_connector) -> None:
+    response = authed_client.post(
         f"/connections/{connection_id}/query-filtered",
         json={
             "query": "SELECT gender, COUNT(*) AS c FROM patients GROUP BY gender",
@@ -248,8 +248,8 @@ def test_query_filtered_skips_foreign_table_filter(client, connection_id, fake_c
     assert fake_connector.last_params == ()
 
 
-def test_query_filtered_drops_unknown_column(client, connection_id, fake_connector) -> None:
-    response = client.post(
+def test_query_filtered_drops_unknown_column(authed_client, connection_id, fake_connector) -> None:
+    response = authed_client.post(
         f"/connections/{connection_id}/query-filtered",
         json={
             "query": "SELECT COUNT(*) AS n FROM appointments",
@@ -267,9 +267,9 @@ def test_query_filtered_drops_unknown_column(client, connection_id, fake_connect
     assert "WHERE" not in injected
 
 
-def test_query_filtered_nested_subquery_histogram(client, connection_id, fake_connector) -> None:
+def test_query_filtered_nested_subquery_histogram(authed_client, connection_id, fake_connector) -> None:
     """A binned-histogram chart (table inside a derived subquery) must filter."""
-    response = client.post(
+    response = authed_client.post(
         f"/connections/{connection_id}/query-filtered",
         json={
             "query": (
@@ -294,8 +294,8 @@ def test_query_filtered_nested_subquery_histogram(client, connection_id, fake_co
     assert fake_connector.last_params == ("0", "20")
 
 
-def test_query_filtered_empty_filters_falls_back_to_plain(client, connection_id, fake_connector) -> None:
-    response = client.post(
+def test_query_filtered_empty_filters_falls_back_to_plain(authed_client, connection_id, fake_connector) -> None:
+    response = authed_client.post(
         f"/connections/{connection_id}/query-filtered",
         json={
             "query": "SELECT COUNT(*) AS n FROM appointments",

@@ -2,84 +2,219 @@
 
 > Describe your dashboard. Watch it build itself.
 
-Self-hosted, open-source alternative to PowerBI/Tableau — built for the AI era. Connect a database, describe what you want to see, and get a persistent dashboard you can evolve conversationally.
+Self-hosted, open-source BI for the AI era. Connect a read-only database, describe
+what you want to see, and the agent writes the SQL, builds the charts, and keeps a
+persistent dashboard you can evolve in plain language.
 
-## The Problem
+- **No per-seat pricing** — run it yourself.
+- **No SQL required** — the agent handles grouping, aggregation, and self-healing queries.
+- **Private by default** — accounts, encrypted credentials, and an optional fully local LLM.
 
-BI is gatekept three ways:
+---
 
-1. **Cost** — per-seat SaaS pricing (PowerBI, Tableau) doesn't fit small teams or internal tools.
-2. **Privacy** — cloud BI means your data lives on someone else's infrastructure.
-3. **Skill floor** — even OSS tools (Metabase, Superset) require manual chart-by-chart building and SQL knowledge for anything deep.
+## Features
 
-## How DashCraft AI Solves It
+- **Conversational dashboarding** — chat in the sidebar; the agent generates read-only
+  SQL, validates it, and adds rendered widgets to the canvas.
+- **Persistent canvas** — widgets, data, and positions live in the app database and
+  survive refreshes. The dashboard is state, not a chat log.
+- **`@` mention editing** — `@Risk Score Distribution convert to horizontal bar` produces a
+  reviewable proposal (preview + change list) before it replaces the chart.
+- **Slash commands** — `/edit`, `/remove`, `/rename`, `/refresh`, `/theme`, `/filter`,
+  `/publish` handle common actions without the LLM.
+- **Slicers** — column-bound filters (multi-select, date, numeric range) applied server-side
+  with parameterized SQL.
+- **Data dictionary** — describe tables and columns once; the agent uses those meanings.
+- **Charts** — bar, stacked bar, horizontal bar, stacked horizontal, line, pie, table, stat.
+- **Public links** — publish a read-only dashboard at `/p/{slug}`.
+- **Accounts** — email/password with Argon2id, rotating refresh cookies, per-user isolation;
+  optional Google sign-in.
 
-1. Plug in your database with read-only credentials.
-2. Provide a business data dictionary for context.
-3. Choose your LLM provider — Groq (default), a standard API, or Ollama for full local privacy.
-4. Describe dashboards in plain language via the sidebar chat.
+---
 
-The agent generates SQL (with a self-healing validation loop), synthesizes charts, and lays them out on a persistent canvas — no pipeline setup, no BI specialist.
+## Architecture
 
-## The Key Differentiator
-
-Unlike text-to-SQL chat boxes where charts vanish up a transient chat stream, DashCraft AI treats the dashboard as **permanent, mutable state**. The conversation happens in a sidebar while the main workspace is a living canvas: resize, restyle, reorder, and restructure charts with natural language over time.
-
-## Who It's For
-
-- Privacy-regulated teams (healthcare, finance) that must keep data on-prem.
-- Internal ops teams wanting self-serve answers without SQL skills.
-- Small companies without dedicated BI headcount.
-
-## Tech Stack
+```mermaid
+flowchart LR
+  UI[React SPA] -->|JWT + cookies| API[FastAPI]
+  API --> AppDB[(PostgreSQL\napp data)]
+  API --> Agent[LangGraph agent]
+  Agent -->|read-only SQL| Target[(MySQL\ntarget data)]
+  Agent --> LLM[Groq / Ollama]
+```
 
 | Layer | Technology |
 |---|---|
-| Backend | FastAPI, SQLModel, PostgreSQL (app DB) |
-| Target DBs | MySQL (Phase 1), read-only enforced |
-| Agent Engine | LangGraph, LiteLLM |
-| Frontend | React, TypeScript, TailwindCSS, Recharts |
-| Infrastructure | Docker Compose |
+| Backend | FastAPI, SQLModel, PostgreSQL |
+| Agent | LangGraph, LiteLLM |
+| Target databases | MySQL (read-only, bounded queries) |
+| Frontend | React, TypeScript, Tailwind, shadcn/ui, Recharts |
+| Deployment | Docker Compose |
 
-## Getting Started
+---
 
-### Full stack (Docker)
+## Quick start (Docker)
+
+**Prerequisites:** Docker with Compose.
 
 ```bash
-cp backend/.env.example backend/.env   # fill in real values (no secrets in git)
-docker compose up                      # app DB + backend + frontend
+git clone https://github.com/suranjitpartho/dashcraft-ai.git
+cd dashcraft-ai
+
+cp backend/.env.example backend/.env
 ```
 
-Open `http://localhost` for the app and `http://localhost:8000/docs` for the API.
+Edit `backend/.env` and set at least:
 
-### Native development
+```env
+ENCRYPTION_KEY=<generate below>
+LLM_PROVIDER=groq
+GROQ_API_KEY=<your key from console.groq.com>
+```
+
+Generate the encryption key (no extra dependencies needed):
+
+```bash
+python3 -c "import base64,os; print(base64.urlsafe_b64encode(os.urandom(32)).decode())"
+```
+
+Start everything:
+
+```bash
+docker compose up --build
+```
+
+- App: **http://localhost:3000**
+- API docs: **http://localhost:8000/docs**
+
+On first visit, **create an account**. It becomes the owner of any pre-existing data.
+Set `ALLOW_REGISTRATION=false` in `backend/.env` afterwards to close sign-up.
+
+---
+
+## Native development
 
 ```bash
 # Backend
-cd backend && python -m venv .venv && source .venv/bin/activate
+cd backend
+python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env                   # encrypt key + DB + LLM credentials
-uvicorn app.main:app --reload
+cp .env.example .env          # set ENCRYPTION_KEY and LLM credentials
+uvicorn app.main:app --reload # http://localhost:8000
 
-# Frontend
-cd frontend && npm install && npm run dev
+# Frontend (new terminal)
+cd frontend
+npm install
+npm run dev                   # http://localhost:5173
 ```
 
-Configuration lives in environment variables — see [`backend/.env.example`](./backend/.env.example). Target-database passwords are AES-256 encrypted at rest and never stored or returned in plaintext.
+The frontend calls `VITE_API_BASE_URL` (default `http://localhost:8000`).
 
-## Status
+---
 
-Phase 1 MVP (MySQL + Dockerized foundation) is complete: the self-healing LangGraph agent, a persistent draggable Recharts dashboard, a widget edit toolbox, and a light/dark themed UI.
+## Environment variables
 
-### Current capabilities
+Set these in `backend/.env`. Secrets are read from the environment only.
 
-- **Natural-language dashboarding** — describe a chart in the sidebar; the agent writes read-only SQL, runs it, and adds a rendered widget to the canvas.
-- **Persistent canvas-as-state** — widgets, their data, and their positions are stored in the app DB and survive refreshes.
-- **Draggable / resizable grid** — arrange widgets with `react-grid-layout`.
-- **Slash commands** — `/edit`, `/remove`, `/rename`, `/refresh`, and `/theme` act on the canvas without needing the LLM.
-- **Widget edit toolbox** — `/edit` opens a drawer to change chart type, title, X-axis, series, or SQL.
-- **Dashboard accent themes** — `/theme` picks a shadcn-style accent that cohesively colors every chart (including stat values and pie slices) on the dashboard; no per-widget color picking.
-- **Light / dark theme** — semantic design tokens (Tailwind `@theme`) power both modes, with a manual toggle that overrides your OS preference.
-- **Encrypted connections** — target-DB passwords are AES-256 encrypted at rest and never returned by any API.
+| Variable | Default | Purpose |
+|---|---|---|
+| `DB_HOST` / `DB_PORT` | `localhost` / `5432` | App PostgreSQL (Compose overrides to `db`). |
+| `DB_USER` / `DB_PASSWORD` / `DB_NAME` | `postgres` / — / `dashcraft` | App database credentials. |
+| `ENCRYPTION_KEY` | — | **Required.** Fernet key for stored target-DB passwords. |
+| `JWT_SECRET` | derived from `ENCRYPTION_KEY` | Set explicitly in production. |
+| `LLM_PROVIDER` | `groq` | `groq` or `ollama`. |
+| `LLM_MODEL` | `openai/gpt-oss-120b` | Model name for the provider. |
+| `GROQ_API_KEY` | — | Required when `LLM_PROVIDER=groq`. |
+| `OLLAMA_BASE_URL` | `http://localhost:11434` | Used when `LLM_PROVIDER=ollama`. |
+| `CORS_ORIGINS` | `http://localhost:5173` | Allowed browser origin(s), comma-separated. |
+| `ALLOW_REGISTRATION` | `true` | Set `false` to disable new sign-ups. |
+| `COOKIE_SECURE` | `false` | Set `true` behind HTTPS. |
+| `ACCESS_TOKEN_MINUTES` | `15` | Access token lifetime. |
+| `REFRESH_TOKEN_DAYS` | `30` | Refresh cookie lifetime. |
+| `FRONTEND_URL` | `http://localhost:5173` | Where OAuth returns the browser. |
 
-See the [agent architecture spec](./docs/AGENT_ARCHITECTURE.md) for design details.
+### Optional: Google sign-in
+
+1. Create an **OAuth client ID** (type *Web application*) in
+   [Google Cloud Console](https://console.cloud.google.com/apis/credentials).
+2. Add the authorized redirect URI: `http://localhost:8000/auth/google/callback`
+   (use your public HTTPS URL in production).
+3. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `GOOGLE_REDIRECT_URI`, then restart.
+
+The "Continue with Google" button appears automatically when configured. No shared client ID
+is bundled — every deployment uses its own.
+
+---
+
+## Using it
+
+1. **Data** tab → add a database (read-only MySQL credentials recommended).
+2. Load its schema and fill in the **data dictionary** (what tables and columns mean).
+3. **Canvas** tab → create a dashboard bound to that connection.
+4. Ask for charts, for example:
+   - `Show total patients by year and gender as a stacked bar`
+   - `Top 5 highest risk patients as a table`
+5. Refine with `@`:
+   - `@Patients by Year and Gender convert to horizontal stacked`
+   - `@Total Patients retitle as "Active Patients"`
+
+Every chart also has an edit drawer (title, caption, SQL) and can be dragged or resized.
+
+---
+
+## Project structure
+
+```
+backend/
+  app/
+    agents/        LangGraph flow, prompts, LLM wrapper
+    api/routes/    auth, connections, dashboards, agent, public
+    connectors/    MySQL connector, read-only guard, filter injection
+    core/          config, database, encryption, auth, ownership
+    models/        SQLModel tables
+  tests/           pytest suite
+frontend/
+  src/
+    api/           typed API client (token refresh)
+    components/    canvas, chat, data, auth, widget editor, shadcn ui
+    context/       app state + auth providers
+    lib/           chart shaping, filters, dictionary, mentions
+    state/         domain hooks (dashboards, connections, chat, filters)
+    widgets/       chart renderers
+docs/
+  AGENT_ARCHITECTURE.md
+```
+
+---
+
+## Testing
+
+```bash
+# Backend
+cd backend && source .venv/bin/activate
+python -m pytest tests -q
+
+# Frontend
+cd frontend
+npm run build
+npm run lint
+```
+
+---
+
+## Status & roadmap
+
+The core product is complete: agentic dashboarding, per-user accounts, slicers, data
+dictionary, theming, public links, and Docker deployment.
+
+Next up:
+
+- Ollama activation for a fully local, private LLM path
+- Cascading slicers, URL-synced filters, cross-filter on click
+- Connection pooling and a background job queue for large refreshes
+
+---
+
+## License
+
+MIT — see [LICENSE](./LICENSE).

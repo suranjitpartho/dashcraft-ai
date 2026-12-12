@@ -6,10 +6,15 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 from sqlmodel import Session, select
 
+from app.api.deps import get_current_user
 from app.core.db import get_session
+from app.core.ownership import owned_or_404
 from app.models.dashboard import Dashboard
+from app.models.user import User
 
 router = APIRouter(prefix="/dashboards", tags=["dashboards"])
+
+DEFAULT_DASHBOARD_ID = 1
 
 
 class DashboardPayload(BaseModel):
@@ -37,7 +42,7 @@ def _to_read(dashboard: Dashboard) -> DashboardRead:
         id=dashboard.id,  # type: ignore[arg-type]
         name=dashboard.name,
         theme=dashboard.theme,
-        widgets=dashboard.widgets,
+        widgets=dashboard.widgets or [],
         filters=dashboard.filters or [],
         updated_at=dashboard.updated_at.isoformat(),
         connection_id=dashboard.connection_id,
@@ -57,9 +62,38 @@ def _new_slug(session: Session) -> str:
             return candidate
 
 
+def _owned_dashboard(
+    session: Session, dashboard_id: int, user: User, create_default: bool = False
+) -> Dashboard:
+    dashboard = session.get(Dashboard, dashboard_id)
+    if dashboard is not None:
+        if dashboard.owner_id == user.id:
+            return dashboard
+        # Exists but belongs to someone else: never reveal or auto-create.
+        raise HTTPException(status_code=404, detail="Dashboard not found.")
+    # Keep the legacy "open the default board" behaviour for a user's very
+    # first dashboard, but scoped to that user and only when id 1 is unused.
+    if create_default and dashboard_id == DEFAULT_DASHBOARD_ID:
+        existing = session.exec(
+            select(Dashboard).where(Dashboard.owner_id == user.id)
+        ).first()
+        if existing is None:
+            created = Dashboard(name="Main Dashboard", owner_id=user.id)
+            session.add(created)
+            session.commit()
+            session.refresh(created)
+            return created
+    raise HTTPException(status_code=404, detail="Dashboard not found.")
+
+
 @router.get("", response_model=list[DashboardRead])
-def list_dashboards(session: Session = Depends(get_session)) -> list[DashboardRead]:
-    dashboards = session.exec(select(Dashboard)).all()
+def list_dashboards(
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> list[DashboardRead]:
+    dashboards = session.exec(
+        select(Dashboard).where(Dashboard.owner_id == user.id)
+    ).all()
     return [_to_read(d) for d in dashboards]
 
 
@@ -67,6 +101,7 @@ def list_dashboards(session: Session = Depends(get_session)) -> list[DashboardRe
 def create_dashboard(
     payload: DashboardPayload,
     session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
 ) -> DashboardRead:
     dashboard = Dashboard(
         name=payload.name or "Main Dashboard",
@@ -74,6 +109,7 @@ def create_dashboard(
         widgets=payload.widgets or [],
         filters=payload.filters or [],
         connection_id=payload.connection_id,
+        owner_id=user.id,
     )
     session.add(dashboard)
     session.commit()
@@ -82,16 +118,12 @@ def create_dashboard(
 
 
 @router.get("/{dashboard_id}", response_model=DashboardRead)
-def get_dashboard(dashboard_id: int, session: Session = Depends(get_session)) -> DashboardRead:
-    dashboard = session.get(Dashboard, dashboard_id)
-    if dashboard is None:
-        if dashboard_id == 1:
-            dashboard = Dashboard(id=1, name="Main Dashboard")
-            session.add(dashboard)
-            session.commit()
-        else:
-            raise HTTPException(status_code=404, detail="Dashboard not found.")
-    return _to_read(dashboard)
+def get_dashboard(
+    dashboard_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> DashboardRead:
+    return _to_read(_owned_dashboard(session, dashboard_id, user, create_default=True))
 
 
 @router.put("/{dashboard_id}", response_model=DashboardRead)
@@ -99,15 +131,9 @@ def update_dashboard(
     dashboard_id: int,
     payload: DashboardPayload,
     session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
 ) -> DashboardRead:
-    dashboard = session.get(Dashboard, dashboard_id)
-    if dashboard is None:
-        if dashboard_id == 1:
-            dashboard = Dashboard(id=1, name="Main Dashboard")
-            session.add(dashboard)
-            session.commit()
-        else:
-            raise HTTPException(status_code=404, detail="Dashboard not found.")
+    dashboard = _owned_dashboard(session, dashboard_id, user, create_default=True)
     if payload.name is not None:
         dashboard.name = payload.name
     if payload.theme is not None:
@@ -125,10 +151,12 @@ def update_dashboard(
 
 
 @router.delete("/{dashboard_id}", response_model=DashboardRead)
-def delete_dashboard(dashboard_id: int, session: Session = Depends(get_session)) -> DashboardRead:
-    dashboard = session.get(Dashboard, dashboard_id)
-    if dashboard is None:
-        raise HTTPException(status_code=404, detail="Dashboard not found.")
+def delete_dashboard(
+    dashboard_id: int,
+    session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
+) -> DashboardRead:
+    dashboard = owned_or_404(session, Dashboard, dashboard_id, user)
     session.delete(dashboard)
     session.commit()
     return _to_read(dashboard)
@@ -143,27 +171,25 @@ class PublishRead(BaseModel):
 def publish_dashboard(
     dashboard_id: int,
     session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
 ) -> PublishRead:
-    dashboard = session.get(Dashboard, dashboard_id)
-    if dashboard is None:
-        raise HTTPException(status_code=404, detail="Dashboard not found.")
+    dashboard = owned_or_404(session, Dashboard, dashboard_id, user)
     if not dashboard.is_published or not dashboard.slug:
         dashboard.slug = dashboard.slug or _new_slug(session)
         dashboard.is_published = True
         session.add(dashboard)
         session.commit()
         session.refresh(dashboard)
-    return PublishRead(id=dashboard.id, slug=dashboard.slug or "")
+    return PublishRead(id=dashboard.id, slug=dashboard.slug or "")  # type: ignore[arg-type]
 
 
 @router.post("/{dashboard_id}/unpublish", response_model=DashboardRead)
 def unpublish_dashboard(
     dashboard_id: int,
     session: Session = Depends(get_session),
+    user: User = Depends(get_current_user),
 ) -> DashboardRead:
-    dashboard = session.get(Dashboard, dashboard_id)
-    if dashboard is None:
-        raise HTTPException(status_code=404, detail="Dashboard not found.")
+    dashboard = owned_or_404(session, Dashboard, dashboard_id, user)
     dashboard.is_published = False
     dashboard.slug = None
     session.add(dashboard)

@@ -4,6 +4,7 @@ import os
 os.environ.setdefault(
     "ENCRYPTION_KEY", "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA="
 )
+os.environ.setdefault("JWT_SECRET", "test-jwt-secret-not-for-production")
 
 import pytest
 import app.main as main_module
@@ -36,3 +37,34 @@ def client_fixture(monkeypatch: pytest.MonkeyPatch):
     with TestClient(main_module.app) as test_client:
         yield test_client
     main_module.app.dependency_overrides.clear()
+
+
+class AuthedClient:
+    """TestClient wrapper that adds a Bearer token to every request."""
+
+    def __init__(self, client: TestClient, headers: dict[str, str]) -> None:
+        self._client = client
+        self._headers = headers
+
+    def __getattr__(self, name):
+        attr = getattr(self._client, name)
+        if not callable(attr):
+            return attr
+
+        def wrapper(*args, **kwargs):
+            merged = {**self._headers, **(kwargs.pop("headers", None) or {})}
+            kwargs["headers"] = merged
+            return attr(*args, **kwargs)
+
+        return wrapper
+
+
+@pytest.fixture(name="authed_client")
+def authed_client_fixture(client):
+    response = client.post(
+        "/auth/register",
+        json={"email": "tester@example.com", "password": "password123"},
+    )
+    assert response.status_code == 200, response.text
+    token = response.json()["access_token"]
+    return AuthedClient(client, {"Authorization": f"Bearer {token}"})

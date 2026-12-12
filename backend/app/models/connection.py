@@ -15,7 +15,11 @@ class Connection(SQLModel, table=True):
     __tablename__ = "connections"
 
     id: int | None = Field(default=None, primary_key=True)
-    name: str = Field(index=True, unique=True)
+    # Owning user. Nullable only for pre-auth rows that get claimed by the
+    # first registered user.
+    owner_id: int | None = Field(default=None, index=True, foreign_key="users.id")
+    # Unique per owner (enforced by a composite index, see main.py lifespan).
+    name: str = Field(index=True)
     db_type: str = Field(default="mysql")
     host: str
     port: int = 3306

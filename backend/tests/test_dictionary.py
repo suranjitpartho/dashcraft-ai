@@ -9,7 +9,7 @@ from app.api.routes import connections as connections_route
 
 
 @pytest.fixture(name="connection_id")
-def connection_id_fixture(client) -> int:
+def connection_id_fixture(authed_client) -> int:
     payload = {
         "name": "shop-db",
         "db_type": "mysql",
@@ -19,7 +19,7 @@ def connection_id_fixture(client) -> int:
         "username": "reader",
         "password": "s3cret-password",
     }
-    response = client.post("/connections", json=payload)
+    response = authed_client.post("/connections", json=payload)
     assert response.status_code == 201
     return response.json()["id"]
 
@@ -95,13 +95,13 @@ async def test_fetch_foreign_keys_lowercases_uppercase_driver_keys() -> None:
     ]
 
 
-def test_connection_list_includes_dictionary(client, connection_id: int) -> None:
-    listed = client.get("/connections").json()
+def test_connection_list_includes_dictionary(authed_client, connection_id: int) -> None:
+    listed = authed_client.get("/connections").json()
     assert "data_dictionary" in listed[0]
 
 
-def test_put_persists_dictionary(client, connection_id: int) -> None:
-    response = client.put(
+def test_put_persists_dictionary(authed_client, connection_id: int) -> None:
+    response = authed_client.put(
         f"/connections/{connection_id}",
         json={
             "data_dictionary": {
@@ -115,25 +115,25 @@ def test_put_persists_dictionary(client, connection_id: int) -> None:
         "amount"
     ] == "USD gross"
 
-    listed = client.get("/connections").json()
+    listed = authed_client.get("/connections").json()
     assert (
         listed[0]["data_dictionary"]["metrics"][0]
         == "revenue = SUM(amount)"
     )
 
 
-def test_put_persists_dictionary_only_without_overwriting(client, connection_id: int) -> None:
-    client.put(
+def test_put_persists_dictionary_only_without_overwriting(authed_client, connection_id: int) -> None:
+    authed_client.put(
         f"/connections/{connection_id}",
         json={"data_dictionary": {"metrics": ["a"]}},
     )
-    listed = client.get("/connections").json()
+    listed = authed_client.get("/connections").json()
     assert listed[0]["name"] == "shop-db"
     assert listed[0]["data_dictionary"] == {"metrics": ["a"]}
 
 
 def test_schema_endpoint_returns_tables_and_fks(
-    client, connection_id: int, monkeypatch: pytest.MonkeyPatch
+    authed_client, connection_id: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     class SchemaConnector:
         async def connect(self) -> None:
@@ -161,7 +161,7 @@ def test_schema_endpoint_returns_tables_and_fks(
     monkeypatch.setattr(
         connections_route, "build_connector", lambda *a, **k: SchemaConnector()
     )
-    response = client.get(f"/connections/{connection_id}/schema")
+    response = authed_client.get(f"/connections/{connection_id}/schema")
     assert response.status_code == 200
     body = response.json()
     assert {"name": "orders", "columns": [{"name": "id", "type": "int"},
@@ -170,7 +170,7 @@ def test_schema_endpoint_returns_tables_and_fks(
 
 
 def test_preview_returns_rows(
-    client, connection_id: int, monkeypatch: pytest.MonkeyPatch
+    authed_client, connection_id: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     class PreviewConnector:
         async def connect(self) -> None:
@@ -185,13 +185,13 @@ def test_preview_returns_rows(
     monkeypatch.setattr(
         connections_route, "build_connector", lambda *a, **k: PreviewConnector()
     )
-    response = client.get(f"/connections/{connection_id}/preview", params={"table": "sales"})
+    response = authed_client.get(f"/connections/{connection_id}/preview", params={"table": "sales"})
     assert response.status_code == 200
     assert response.json() == {"rows": [{"month": "Jan", "revenue": 10}]}
 
 
 def test_preview_rejects_invalid_table_name(
-    client, connection_id: int, monkeypatch: pytest.MonkeyPatch
+    authed_client, connection_id: int, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     class NoConnector:
         async def connect(self) -> None:
@@ -203,7 +203,7 @@ def test_preview_rejects_invalid_table_name(
     monkeypatch.setattr(
         connections_route, "build_connector", lambda *a, **k: NoConnector()
     )
-    response = client.get(
+    response = authed_client.get(
         f"/connections/{connection_id}/preview", params={"table": "sales; DELETE"}
     )
     assert response.status_code == 400
